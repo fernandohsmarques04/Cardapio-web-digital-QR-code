@@ -1,0 +1,47 @@
+@echo off
+setlocal
+title Temakeria do Igor
+pushd "%~dp0" || goto falha_pasta
+
+if /i "%~1"=="--automatico" goto automatico
+if exist ".venv\Scripts\python.exe" goto dependencias
+py -3 -c "import sys; sys.exit(sys.version_info < (3, 11))"
+if errorlevel 1 goto falta_python
+echo Preparando o ambiente da Temakeria...
+py -3 -m venv .venv
+if errorlevel 1 goto falha
+
+:dependencias
+".venv\Scripts\python.exe" -c "import flask, PIL, qrcode, waitress" >nul 2>&1
+if not errorlevel 1 goto iniciar
+echo Instalando as dependencias da Temakeria...
+".venv\Scripts\python.exe" -m pip install -r requirements.txt
+if errorlevel 1 goto falha
+
+:iniciar
+".venv\Scripts\python.exe" -m temakeria serve --setup-admin --open-panel
+if errorlevel 1 goto falha
+popd
+exit /b 0
+
+:automatico
+".venv\Scripts\python.exe" -u -m temakeria serve >> "data\inicio-automatico.log" 2>&1
+set "TEMAKERIA_EXIT=%errorlevel%"
+popd
+exit /b %TEMAKERIA_EXIT%
+
+:falta_python
+echo Instale o Python 3.11 ou mais recente com o comando py habilitado.
+goto falha
+
+:falha
+echo.
+echo A Temakeria parou. Confira a mensagem acima.
+popd
+pause
+exit /b 1
+
+:falha_pasta
+echo Nao foi possivel abrir a pasta do projeto. Extraia o ZIP antes de iniciar.
+pause
+exit /b 1

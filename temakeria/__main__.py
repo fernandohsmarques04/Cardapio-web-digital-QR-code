@@ -1,0 +1,137 @@
+import argparse
+import getpass
+import os
+import secrets
+import sqlite3
+import webbrowser
+from contextlib import closing
+from pathlib import Path
+from threading import Thread
+from urllib.parse import urlsplit
+
+from waitress import create_server
+from werkzeug.security import generate_password_hash
+
+from . import ROOT, create_app
+from .db import backup_database, connect, initialize
+
+
+def menu_address(value):
+    try:
+        parts = urlsplit(value)
+        valid = (
+            parts.scheme in {"http", "https"} and parts.hostname
+            and parts.hostname not in {"127.0.0.1", "::1", "localhost", "0.0.0.0", "::"}
+            and parts.username is None and parts.password is None
+            and parts.path in {"", "/", "/cardapio", "/cardapio/"}
+            and not parts.query and not parts.fragment
+            and not any(char.isspace() for char in value)
+        )
+        if valid:
+            parts.port  # Validate an explicitly supplied port.
+            return f"{parts.scheme}://{parts.netloc}/cardapio"
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError("informe uma URL HTTP(S) acessível pelo celular")
+
+
+def configure_password(database, parser, *, replace):
+    password = getpass.getpass("Senha do painel (mínimo de 12 caracteres): ")
+    if not 12 <= len(password) <= 128:
+        parser.error("a senha deve ter entre 12 e 128 caracteres")
+    if password != getpass.getpass("Repita a senha: "):
+        parser.error("as senhas são diferentes")
+
+    conflict = "DO NOTHING"
+    if replace:
+        conflict = "DO UPDATE SET password_hash = excluded.password_hash, session_key = excluded.session_key"
+    with closing(connect(database)) as db, db:
+        result = db.execute(
+            f"""INSERT INTO administrator (id, password_hash, session_key) VALUES (1, ?, ?)
+                ON CONFLICT(id) {conflict}""",
+            (generate_password_hash(password), secrets.token_hex(32)),
+        )
+    if result.rowcount:
+        print("Senha do painel configurada.")
+
+
+def admin_credentials(database):
+    with closing(connect(database)) as db:
+        return db.execute("SELECT session_key FROM administrator WHERE id = 1").fetchone()
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Cardápio local da Temakeria")
+    parser.add_argument("--database", type=Path, default=ROOT / "data" / "temakeria.sqlite3")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("init-admin", help="Define ou troca a senha do painel")
+    backup = commands.add_parser("backup", help="Salva uma cópia do catálogo e das fotos")
+    backup.add_argument("--destino", type=Path, default=ROOT / "backups")
+    serve = commands.add_parser("serve", help="Inicia o cardápio e o painel")
+    serve.add_argument("--public-host", default="0.0.0.0")
+    serve.add_argument("--public-port", type=int, default=8080)
+    serve.add_argument("--admin-port", type=int, default=8081)
+    serve.add_argument("--menu-url", type=menu_address, default=os.environ.get("TEMAKERIA_MENU_URL"))
+    serve.add_argument("--setup-admin", action="store_true", help="Pede uma senha na primeira execução")
+    serve.add_argument("--open-panel", action="store_true", help="Abre o painel no navegador padrão")
+    args = parser.parse_args()
+
+    if args.command == "backup":
+        if not args.database.is_file():
+            parser.error("inicie a Temakeria e configure o painel antes de fazer o backup")
+        try:
+            snapshot = backup_database(args.database, args.destino)
+        except (OSError, sqlite3.Error) as error:
+            parser.exit(1, f"Falha ao gerar o backup: {error}\n")
+        print(f"Backup criado em {snapshot.resolve()}")
+        return
+
+    initialize(args.database)
+    if args.command == "init-admin":
+        configure_password(args.database, parser, replace=True)
+        print("Reinicie o servidor se ele estiver em execução.")
+        return
+
+    address_file = ROOT / "endereco-cardapio.txt"
+    if args.menu_url is None and address_file.exists():
+        try:
+            address = address_file.read_text(encoding="utf-8-sig").strip()
+            if address:
+                args.menu_url = menu_address(address)
+        except (OSError, UnicodeError, argparse.ArgumentTypeError) as error:
+            parser.error(f"confira {address_file.name}: {error}")
+
+    credentials = admin_credentials(args.database)
+    if credentials is None and args.setup_admin:
+        configure_password(args.database, parser, replace=False)
+        credentials = admin_credentials(args.database)
+    if credentials is None:
+        parser.error("abra Iniciar-Temakeria.cmd ou configure a senha com python -m temakeria init-admin")
+
+    public = create_server(
+        create_app(args.database), host=args.public_host, port=args.public_port,
+        max_request_body_size=64 * 1024,
+    )
+    admin = create_server(
+        create_app(args.database, admin_key=credentials["session_key"], menu_url=args.menu_url),
+        host="127.0.0.1", port=args.admin_port, max_request_body_size=9 * 1024 * 1024,
+    )
+    browser_host = "127.0.0.1" if args.public_host == "0.0.0.0" else args.public_host
+    if ":" in browser_host:
+        browser_host = f"[{browser_host}]"
+    menu_url = args.menu_url or f"http://{browser_host}:{args.public_port}/cardapio"
+    panel_url = f"http://127.0.0.1:{args.admin_port}/admin"
+    print(f"Cardápio: {menu_url}")
+    print(f"Painel:   {panel_url}", flush=True)
+    Thread(target=admin.run, daemon=True).start()
+    try:
+        if args.open_panel:
+            Thread(target=webbrowser.open, args=(panel_url,), daemon=True).start()
+        public.run()
+    finally:
+        admin.close()
+        public.close()
+
+
+if __name__ == "__main__":
+    main()
