@@ -18,6 +18,9 @@ e os critérios de homologação em [ROADMAP.md](ROADMAP.md).
 
 ### Instalação no Windows
 
+No GitHub Actions, abra a execução aprovada da versão desejada e baixe o
+artefato **Temakeria-Windows** na seção **Artifacts**.
+
 1. Instale o Python 3.11 ou mais recente com o comando `py` habilitado.
 2. Extraia o ZIP em uma pasta permanente, com permissão de escrita para a conta que operará o painel. Se estiver mudando de computador, encerre o servidor antigo
    e copie a pasta `data/` para a pasta extraída antes de iniciar.

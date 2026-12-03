@@ -15,10 +15,28 @@ loopback na porta 3001. Foram exercitados por HTTP login, QR PNG, edição de
 categoria e produto, publicação e retirada de foto. A cópia restaurada do
 backup passou no quick_check do SQLite.
 
-## Em andamento
+## Resultado das fases
 
-A branch `codex/validacao-cardapio-qr` concentra o desenvolvimento e a
-validação. As prioridades após o diagnóstico são reforçar o backend e os
-testes, concluir a busca e os filtros nas duas interfaces e validar a
-entrega Windows. A homologação final depende do PC e da rede do restaurante,
-da URL definitiva e da confirmação do catálogo e dos preços.
+| Fase | Entrega e verificação |
+| --- | --- |
+| Backend | SQLite em modo somente leitura no catálogo público, inicialização transacional, preservação de bancos incompatíveis, verificação do backup e da URL do QR. Testes cobrem reinício, recuperação de falha, senha, sessão, integridade e restauração. |
+| Cardápio | Interface azul-marinho e dourada, categorias e busca sem acentos. Catálogo, filtro combinado e estado vazio passaram em Chromium. |
+| Painel | Busca e filtros de categoria e estado, pausa e publicação rápida. O teste de navegador confirmou as mudanças de preço, foto, disponibilidade e visibilidade no cardápio público. O painel permaneceu em loopback. |
+| Instalação | Iniciadores Windows com verificação de pré-requisitos e log do início automático. Os testes de CI exercitaram o atalho em pasta temporária, suas propriedades, o log e o backup. O teste de restauração conferiu credencial, produto e foto. |
+| Homologação técnica | Suíte de 26 testes. Os 26 passaram em Windows e 24 em Linux, com duas verificações exclusivas de Windows. A matriz cobriu Python 3.11 e 3.12. A suíte executada no ZIP extraído passou em Linux. |
+
+A primeira execução da CI encontrou fotos WebP servidas com tipo genérico no
+Windows. O servidor agora envia explicitamente o tipo da imagem. A
+verificação do atalho passou a comparar os destinos no sistema de arquivos.
+[Matriz após as correções](https://github.com/fernandohsmarques04/Cardapio-web-digital-QR-code/actions/runs/47150900373).
+
+As quatro capturas de navegador e o roteiro reproduzível ficam em
+`docs/evidencias/` no repositório. O workflow gera o ZIP **Temakeria-Windows**
+depois de testar a pasta de entrega. A revisão humana ocorre no
+[PR nº 1](https://github.com/fernandohsmarques04/Cardapio-web-digital-QR-code/pull/1).
+
+## Próxima etapa no restaurante
+
+1. Confirmar com o responsável nomes, disponibilidade, fotos e preços. O valor inicial da Surpresa do Cheff precisa de aprovação.
+2. Instalar o pacote no PC definitivo, configurar senha e URL do cardápio, sair e entrar no Windows para conferir o atalho e o log. Fazer backup e ensaiar a restauração em uma pasta de teste.
+3. Escanear o QR impresso em celulares reais no Wi-Fi de clientes e em dados móveis. Para acesso externo, validar o endereço HTTPS definitivo e o túnel apontando exclusivamente para a porta pública.
