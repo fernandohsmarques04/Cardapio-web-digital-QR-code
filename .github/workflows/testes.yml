@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python: ['3.11', '3.12']
+        python: ['3.11', '3.12', '3.15']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -53,11 +53,17 @@ jobs:
     needs: entrega
     runs-on: windows-latest
     timeout-minutes: 8
+    env:
+      PY_PYTHON3: '3.15'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15'
+          update-environment: false
       - uses: actions/download-artifact@v5
         with:
           name: Temakeria-Windows

@@ -57,3 +57,7 @@ criar o ambiente Python e orienta usar **Extrair Tudo** se a pasta estiver
 incompleta. A CI cobre a execução isolada do iniciador e o primeiro uso do
 pacote extraído em Windows, incluindo cadastro da senha e resposta HTTP
 dos dois serviços.
+
+O log da instalação em Windows x64 com Python 3.15 mostrou que o pip tentou
+compilar o Pillow 12.2.0. A distribuição agora usa Pillow 13.0.0, que publica
+o wheel para essa combinação. A matriz de regressão inclui Python 3.15.
