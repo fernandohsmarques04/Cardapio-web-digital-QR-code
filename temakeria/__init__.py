@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def create_app(database, *, admin_key=None, menu_url=None):
     app = Flask(__name__)
-    app.config.update(DATABASE=database, MENU_URL=menu_url)
+    app.config.update(DATABASE=database, DATABASE_READONLY=admin_key is None, MENU_URL=menu_url)
     app.teardown_appcontext(close_db)
     app.jinja_env.filters["brl"] = format_brl
 
