@@ -1,46 +1,77 @@
 {% extends "base.html" %}
 {% block title %}Cardápio | Temakeria do Igor{% endblock %}
+{% block body_class %}public-menu{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='cardapio.css') }}">
+<script defer src="{{ url_for('static', filename='cardapio.js') }}"></script>
+{% endblock %}
+{% block masthead %}
+<a class="skip-menu" href="#catalogo">Pular para os pratos</a>
+<header class="menu-header">
+  <div class="menu-wrap">
+    <a class="menu-brand" href="{{ url_for('menu') }}">
+      <img src="{{ url_for('asset', filename='logo.webp') }}" width="46" height="46" alt="">
+      <span>Temakeria do Igor</span>
+    </a>
+    <span class="menu-location">Santiago, RS</span>
+  </div>
+</header>
+{% endblock %}
 {% block content %}
 <main>
-  <div class="menu-hero">
-    <div class="shell hero-inner">
-      <div>
-        <span class="eyebrow">Santiago, RS</span>
-        <h1>Cardápio</h1>
-        <p>Gastronomia japonesa do chef Igor Mulazzani Dias.</p>
-      </div>
+  <div class="cover">
+    <img class="cover-image" src="{{ url_for('asset', filename='combinado-chef.webp') }}" alt="" fetchpriority="high" width="1200" height="800">
+    <div class="cover-shade"></div>
+    <div class="cover-inner menu-wrap">
+      <h1>Cardápio <em>japonês</em></h1>
+      <p>Por chef Igor Mulazzani Dias</p>
     </div>
   </div>
-  <div class="shell menu">
+  <div id="catalogo" class="menu-wrap catalog-area" tabindex="-1">
     {% if categories %}
-    <nav class="category-nav" aria-label="Categorias do cardápio">
-      {% for id, category in categories.items() %}
-      <a href="#categoria-{{ id }}">{{ category.name }}</a>
-      {% endfor %}
-    </nav>
+    <div class="catalog-tools">
+      <nav class="category-links" aria-label="Filtrar por categoria">
+        <a href="#catalogo" data-category="" aria-current="true">Todos</a>
+        {% for id, category in categories.items() %}
+        <a href="#categoria-{{ id }}" data-category="{{ id }}">{{ category.name }}</a>
+        {% endfor %}
+      </nav>
+      <label class="menu-search" hidden>
+        <span class="search-mark" aria-hidden="true"></span>
+        <span class="sr-only">Buscar no cardápio</span>
+        <input type="search" id="busca" placeholder="Buscar no cardápio" autocomplete="off">
+      </label>
+    </div>
+    <span id="search-status" class="sr-only" role="status"></span>
     {% endif %}
     {% for id, category in categories.items() %}
-    <section class="menu-section" id="categoria-{{ id }}" aria-labelledby="titulo-{{ id }}">
-      <h2 id="titulo-{{ id }}">{{ category.name }}</h2>
-      <div class="menu-grid">
+    <section class="dish-section" id="categoria-{{ id }}" data-section="{{ id }}" aria-labelledby="titulo-{{ id }}">
+      <div class="section-title"><h2 id="titulo-{{ id }}">{{ category.name }}</h2></div>
+      <div class="dish-grid">
         {% for product in category.products %}
-        <article class="product-card">
+        <article class="dish">
           {% if product.has_photo %}
-          <img src="{{ url_for('menu_photo', product_id=product.id) }}" alt="{{ product.name }}" loading="lazy" width="640" height="400">
+          <img class="dish-photo" src="{{ url_for('menu_photo', product_id=product.id) }}" alt="" loading="lazy" width="440" height="340">
           {% endif %}
-          <div class="product-copy">
+          <div class="dish-info">
             <h3>{{ product.name }}</h3>
             {% if product.description %}<p>{{ product.description }}</p>{% endif %}
-            <strong class="price">{% if product.price_from %}A partir de {% endif %}{{ product.price_cents | brl }}</strong>
+            <div class="dish-price">{% if product.price_from %}<span>A partir de</span> {% endif %}<strong>{{ product.price_cents | brl }}</strong></div>
           </div>
         </article>
         {% endfor %}
       </div>
     </section>
     {% else %}
-    <p class="empty">Nenhum produto disponível no momento.</p>
+    <p class="catalog-empty">Nenhum produto disponível no momento.</p>
     {% endfor %}
+    {% if categories %}
+    <div id="sem-resultados" class="catalog-empty" hidden>
+      <p>Nenhum prato encontrado.</p>
+      <button type="button" id="limpar-busca">Ver todos os pratos</button>
+    </div>
+    {% endif %}
   </div>
 </main>
-<footer class="shell site-footer">Temakeria do Igor · Santiago, RS</footer>
+<footer class="menu-footer"><div class="menu-wrap"><span>Temakeria do Igor</span> <small>Santiago, RS</small></div></footer>
 {% endblock %}
