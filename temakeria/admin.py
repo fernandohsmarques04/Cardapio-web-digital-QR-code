@@ -4,6 +4,7 @@ import os
 import re
 import secrets
 import sqlite3
+import unicodedata
 from functools import wraps
 
 import qrcode
@@ -72,19 +73,66 @@ def logout():
     return redirect(url_for("admin.login"), code=303)
 
 
+def search_key(value):
+    return "".join(
+        char for char in unicodedata.normalize("NFD", value.casefold())
+        if not unicodedata.combining(char)
+    )
+
+
+def catalog_filters():
+    return {
+        key: request.args[key].strip()[:120]
+        for key in ("q", "categoria", "estado") if request.args.get(key, "").strip()
+    }
+
+
 @admin.get("")
 @login_required
 def dashboard():
     db = get_db()
     categories = db.execute("SELECT * FROM categories ORDER BY id").fetchall()
+    filters = catalog_filters()
+    condition = {
+        "publicado": "p.available = 1 AND c.visible = 1",
+        "oculto": "p.available = 1 AND c.visible = 0",
+        "indisponivel": "p.available = 0",
+    }.get(filters.get("estado"), "1")
+    category = filters.get("categoria")
     products = db.execute(
-        """SELECT p.id, p.name, p.price_cents, p.price_from, p.available,
-                  p.asset IS NOT NULL OR p.photo IS NOT NULL AS has_photo, c.name AS category,
-                  c.visible AS category_visible
-           FROM products p JOIN categories c ON c.id = p.category_id
-           ORDER BY c.id, p.id"""
+        f"""SELECT p.id, p.name, p.price_cents, p.price_from, p.available,
+                   p.asset IS NOT NULL OR p.photo IS NOT NULL AS has_photo, c.name AS category,
+                   c.visible AS category_visible
+            FROM products p JOIN categories c ON c.id = p.category_id
+            WHERE (? IS NULL OR c.id = ?) AND {condition}
+            ORDER BY c.id, p.id""", (category, category),
     ).fetchall()
-    return render_template("dashboard.html", categories=categories, products=products)
+    if query := search_key(filters.get("q", "")):
+        products = [p for p in products if query in search_key(p["name"])]
+    return render_template("dashboard.html", categories=categories, products=products, filters=filters)
+
+
+@admin.post("/produtos/<int:product_id>/disponibilidade")
+@login_required
+def set_availability(product_id):
+    value = request.form.get("available")
+    if value not in {"0", "1"}:
+        abort(400)
+    db = get_db()
+    with db:
+        changed = db.execute(
+            """UPDATE products SET available = ?
+               WHERE id = ? AND (? = 0 OR price_cents IS NOT NULL)""",
+            (int(value), product_id, int(value)),
+        )
+        if not changed.rowcount:
+            product = db.execute("SELECT id FROM products WHERE id = ?", (product_id,)).fetchone()
+            if product is None:
+                abort(404)
+            flash("Informe um preço antes de disponibilizar o produto.", "error")
+            return redirect(url_for("admin.edit_product", product_id=product_id), code=303)
+    flash("Disponibilidade atualizada.")
+    return redirect(url_for("admin.dashboard", _anchor="produtos", **catalog_filters()), code=303)
 
 
 @admin.route("/categorias/nova", methods=["GET", "POST"])
