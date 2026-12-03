@@ -4,7 +4,7 @@ Aplicação web independente para consulta de cardápio por QR Code e administra
 
 ## Estado do projeto
 
-MVP em validação. O servidor público atende em `/cardapio` (porta 8080); o painel autenticado atende exclusivamente em localhost (porta 8081). O banco de dados é local. A implantação e os testes na rede do cliente ainda estão pendentes.
+MVP validado em ambiente Linux com Python 3.12 e banco de demonstração. O servidor público atende em `/cardapio` (porta 8080); o painel autenticado atende exclusivamente em localhost (porta 8081). O banco de dados é local. A implantação e os testes na rede do cliente ainda estão pendentes.
 
 ## Funcionalidades
 
@@ -113,12 +113,25 @@ O banco permanece no PC. Não publique a porta administrativa nem arquivos de da
 
 Após instalar as dependências, execute `python -m unittest discover -s tests -v`. A suíte usa um banco temporário, sem alterar o catálogo real.
 
-## Próximos passos
+## Validação local
 
-1. Executar a suíte de testes e validar o fluxo completo de edição.
-2. Confirmar preços e imagens do catálogo com o cliente.
-3. Validar acesso em celulares, QR Code e restauração de backup.
-4. Instalar no computador do restaurante e homologar.
+Os sete testes de regressão passaram. Eles cobrem o cardápio público, a
+visibilidade das categorias, as fotos do catálogo, o isolamento do painel, a
+proteção CSRF, o login, a geração do PNG do QR e a integridade do backup.
+
+Com os dois servidores Waitress em execução, foram verificados por HTTP o
+login, o download do QR, o cadastro e a edição de categoria e produto, a
+publicação com preço e foto, a remoção da foto e a ocultação do produto ao
+desativar sua categoria. Uma cópia do backup foi restaurada em outro arquivo
+SQLite e passou no teste de integridade.
+
+## Pendências de homologação
+
+1. Confirmar nomes, preços e imagens do catálogo com o restaurante.
+2. Instalar no Windows e validar os scripts de inicialização, início
+   automático, backup e restauração no computador do restaurante.
+3. Configurar a URL definitiva, escanear o QR em celulares e validar o acesso
+   pelo Wi-Fi do restaurante e por dados móveis, conforme a implantação.
 
 ## Origem do código
 
