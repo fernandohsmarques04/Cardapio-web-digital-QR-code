@@ -3,6 +3,8 @@ setlocal DisableDelayedExpansion
 title Temakeria do Igor
 pushd "%~dp0" || goto falha_pasta
 
+if not exist "requirements.txt" goto pasta_incompleta
+if not exist "temakeria\__main__.py" goto pasta_incompleta
 if /i "%~1"=="--automatico" goto automatico
 if exist ".venv\Scripts\python.exe" goto dependencias
 py -3 -c "import sys; sys.exit(sys.version_info < (3, 11))"
@@ -47,6 +49,14 @@ goto falha
 :falha
 echo.
 echo A Temakeria parou. Confira a mensagem acima.
+popd
+pause
+exit /b 1
+
+:pasta_incompleta
+echo A pasta do sistema esta incompleta.
+echo Clique com o botao direito no arquivo ZIP e escolha "Extrair Tudo".
+echo Na pasta extraida, abra Iniciar-Temakeria.cmd ao lado de requirements.txt.
 popd
 pause
 exit /b 1

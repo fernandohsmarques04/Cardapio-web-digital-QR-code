@@ -48,3 +48,12 @@ para a preservação de bancos sem versão que já contêm dados.
 1. Confirmar com o responsável nomes, disponibilidade, fotos e preços. O valor inicial da Surpresa do Cheff precisa de aprovação.
 2. Instalar o pacote no PC definitivo, configurar senha e URL do cardápio, sair e entrar no Windows para conferir o atalho e o log. Fazer backup e ensaiar a restauração em uma pasta de teste.
 3. Escanear o QR impresso em celulares reais no Wi-Fi de clientes e em dados móveis. Para acesso externo, validar o endereço HTTPS definitivo e o túnel apontando exclusivamente para a porta pública.
+
+## Abertura pelo Explorador do Windows
+
+O iniciador aberto diretamente no ZIP pode ser copiado sozinho para uma pasta
+temporária do Windows. Ele agora confere os arquivos da aplicação antes de
+criar o ambiente Python e orienta usar **Extrair Tudo** se a pasta estiver
+incompleta. A CI cobre a execução isolada do iniciador e o primeiro uso do
+pacote extraído em Windows, incluindo cadastro da senha e resposta HTTP
+dos dois serviços.

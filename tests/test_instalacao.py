@@ -62,6 +62,7 @@ class IniciadoresWindowsTests(unittest.TestCase):
         self.root = Path(temp.name) / "Temakeria de teste"
         self.root.mkdir()
         shutil.copytree(ROOT / "temakeria", self.root / "temakeria")
+        shutil.copyfile(ROOT / "requirements.txt", self.root / "requirements.txt")
         for script in ROOT.glob("*.cmd"):
             shutil.copyfile(script, self.root / script.name)
         venv.EnvBuilder().create(self.root / ".venv")
@@ -74,6 +75,18 @@ class IniciadoresWindowsTests(unittest.TestCase):
             ["cmd.exe", "/d", "/c", *arguments], cwd=self.root,
             input=b"\r\n", capture_output=True, timeout=45, env=self.env,
         )
+
+    def test_iniciador_aberto_sozinho_orienta_extrair_zip(self):
+        with tempfile.TemporaryDirectory() as incompleta:
+            pasta = Path(incompleta)
+            shutil.copyfile(ROOT / "Iniciar-Temakeria.cmd", pasta / "Iniciar-Temakeria.cmd")
+            result = subprocess.run(
+                ["cmd.exe", "/d", "/c", "Iniciar-Temakeria.cmd"], cwd=pasta,
+                input=b"\r\n", capture_output=True, timeout=15,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"Extrair Tudo", result.stdout)
+            self.assertFalse((pasta / ".venv").exists())
 
     def test_log_do_inicio_automatico_sem_credencial(self):
         result = self.batch("Iniciar-Temakeria.cmd", "--automatico")
