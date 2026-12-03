@@ -28,7 +28,7 @@ def create_app(database, *, admin_key=None, menu_url=None):
     def asset(filename):
         if not filename.endswith(".webp"):
             abort(404)
-        return send_from_directory(ROOT / "assets", filename)
+        return send_from_directory(ROOT / "assets", filename, mimetype="image/webp")
 
     if admin_key is not None:
         from .admin import admin
@@ -86,7 +86,7 @@ def product_photo(product_id, *, public):
     if product["photo"] is not None:
         response = send_file(io.BytesIO(product["photo"]), mimetype="image/webp")
     elif product["asset"]:
-        response = send_from_directory(ROOT / "assets", product["asset"], max_age=0)
+        response = send_from_directory(ROOT / "assets", product["asset"], mimetype="image/webp", max_age=0)
     else:
         abort(404)
     response.headers["Cache-Control"] = "no-cache"
