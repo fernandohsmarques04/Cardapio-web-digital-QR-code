@@ -4,21 +4,25 @@ Aplicação web independente para consulta de cardápio por QR Code e administra
 
 ## Estado do projeto
 
-MVP validado em ambiente Linux com Python 3.12 e banco de demonstração. O servidor público atende em `/cardapio` (porta 8080); o painel autenticado atende exclusivamente em localhost (porta 8081). O banco de dados é local. A implantação e os testes na rede do cliente ainda estão pendentes.
+O catálogo público atende em `/cardapio` na porta 8080. O painel autenticado
+atende no próprio computador, em `127.0.0.1:8081/admin`. Os dois serviços
+usam o SQLite local. Acompanhe as verificações já executadas em [STATUS.md](STATUS.md)
+e os critérios de homologação em [ROADMAP.md](ROADMAP.md).
 
 ## Funcionalidades
 
-- Cadastro e edição de categorias e produtos; controle de visibilidade e preços.
-- Upload e remoção de fotografias; catálogo público responsivo.
+- Busca de pratos e navegação por categoria no celular e no computador.
+- Cadastro e edição de produtos e categorias, com fotos, preços e visibilidade.
+- Busca, filtros e alteração de disponibilidade diretamente na lista do painel.
 - QR Code para endereço configurado, login administrativo, backup SQLite e inicialização automática no Windows.
 
 ### Instalação no Windows
 
 1. Instale o Python 3.11 ou mais recente com o comando `py` habilitado.
-2. Extraia o ZIP. Se estiver mudando de computador, encerre o servidor antigo
+2. Extraia o ZIP em uma pasta permanente, com permissão de escrita para a conta que operará o painel. Se estiver mudando de computador, encerre o servidor antigo
    e copie a pasta `data/` para a pasta extraída antes de iniciar.
 3. Dê dois cliques em `Iniciar-Temakeria.cmd`. Na primeira execução, o
-   iniciador baixa as dependências e pede uma senha para o painel. Se você
+   iniciador precisa de acesso à internet para instalar as dependências e pede uma senha de 12 a 128 caracteres para o painel. Se você
    copiou a pasta `data/`, use a senha que já cadastrou.
 4. O painel abre no navegador. Mantenha a janela do iniciador aberta enquanto
    o cardápio estiver em uso.
@@ -109,15 +113,43 @@ QR, teste esse endereço em um celular no Wi-Fi e depois com o Wi-Fi desligado.
 O banco permanece no PC. Não publique a porta administrativa nem arquivos de dados, backups ou credenciais.
 
 
+### Diagnóstico de instalação e acesso
+
+| Sintoma | Como verificar |
+| --- | --- |
+| O serviço parou após o login no Windows | Leia as últimas linhas de `data/inicio-automatico.log` com `Get-Content .\data\inicio-automatico.log -Tail 30`. O iniciador registra a hora da tentativa e, em caso de encerramento normal ou erro, o código de saída. |
+| O log informa porta em uso | Rode `Get-NetTCPConnection -State Listen -LocalPort 8080,8081` e verifique o processo pelo `OwningProcess`. Se a própria Temakeria já estiver aberta, use a instância existente. |
+| O cardápio abre no PC, mas o celular não conecta | Abra a URL do QR diretamente no navegador do celular. Confira o IPv4 atual do PC, o perfil privado do firewall e se o Wi-Fi de visitantes permite alcançar o PC. |
+| O QR abre no Wi-Fi e falha nos dados móveis | Confira se o QR usa o domínio HTTPS definitivo e se o túnel está conectado ao serviço público na porta 8080. |
+| O painel não oferece um QR para download | Confira o conteúdo de `endereco-cardapio.txt`, encerre e reinicie a aplicação e faça login novamente. |
+
+Para ensaiar a criação do atalho em uma pasta comum, execute, no PowerShell
+da instalação, `.\Ativar-Inicio-Automatico.cmd --destino ".\teste-atalho"`.
+Confira nas propriedades do atalho o caminho de `Iniciar-Temakeria.cmd`, o
+argumento `--automatico` e a pasta da instalação. Para ativar no login, abra o
+mesmo iniciador de configuração sem argumentos.
+
+### Atualizar ou voltar à versão anterior
+
+1. Gere um backup e confira se o arquivo datado apareceu em `backups/`.
+2. Encerre o servidor e extraia a nova versão em outra pasta. Copie `data/`
+   e, se existir, `endereco-cardapio.txt` para a nova pasta.
+3. Execute `Iniciar-Temakeria.cmd`. Confira o login, um preço, uma fotografia e
+   a URL do QR. Ative o início automático na nova pasta.
+4. Para reverter logo após o teste, encerre a nova instância e inicie a
+   anterior. Se o restaurante já cadastrou dados na nova versão, preserve esse
+   banco e seu backup antes de voltar ao catálogo anterior.
+
 ## Testes de regressão
 
 Após instalar as dependências, execute `python -m unittest discover -s tests -v`. A suíte usa um banco temporário, sem alterar o catálogo real.
 
 ## Validação local
 
-Os sete testes de regressão passaram. Eles cobrem o cardápio público, a
-visibilidade das categorias, as fotos do catálogo, o isolamento do painel, a
-proteção CSRF, o login, a geração do PNG do QR e a integridade do backup.
+Os testes cobrem o catálogo público, o painel, fotos, preços, disponibilidade,
+autenticação, CSRF, QR e restauração do catálogo. No Windows a suíte também
+exercita o iniciador automático, o log, a criação de atalho em pasta temporária
+e o comando de backup. Consulte os resultados por plataforma em [STATUS.md](STATUS.md).
 
 Com os dois servidores Waitress em execução, foram verificados por HTTP o
 login, o download do QR, o cadastro e a edição de categoria e produto, a
