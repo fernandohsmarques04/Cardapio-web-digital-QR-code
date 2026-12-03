@@ -1,4 +1,5 @@
 """Verificações operacionais com catálogo e diretórios descartáveis."""
+import json
 import os
 import shutil
 import sqlite3
@@ -91,16 +92,20 @@ class IniciadoresWindowsTests(unittest.TestCase):
             db.execute("INSERT INTO administrator VALUES (1, 'teste', 'teste')")
         result = self.batch("Ativar-Inicio-Automatico.cmd", "--destino", "atalhos")
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
-        subprocess.run(
+        shortcut = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
              "$ErrorActionPreference='Stop'; "
              "$link=(New-Object -ComObject WScript.Shell).CreateShortcut("
              "(Join-Path $PWD 'atalhos/Temakeria.lnk')); "
-             "if ($link.TargetPath -ne (Join-Path $PWD 'Iniciar-Temakeria.cmd') "
-             "-or $link.Arguments -ne '--automatico' -or $link.WindowStyle -ne 7 "
-             "-or $link.WorkingDirectory -ne $PWD.Path) { exit 1 }"],
-            cwd=self.root, check=True, capture_output=True, timeout=30,
+             "$link | Select-Object TargetPath,Arguments,WindowStyle,WorkingDirectory "
+             "| ConvertTo-Json -Compress"],
+            cwd=self.root, check=True, capture_output=True, text=True, timeout=30,
         )
+        fields = json.loads(shortcut.stdout)
+        self.assertTrue(Path(fields["TargetPath"]).samefile(self.root / "Iniciar-Temakeria.cmd"), fields)
+        self.assertTrue(Path(fields["WorkingDirectory"]).samefile(self.root), fields)
+        self.assertEqual(fields["Arguments"], "--automatico")
+        self.assertEqual(fields["WindowStyle"], 7)
         result = self.batch("Fazer-Backup.cmd")
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
         snapshot, = (self.root / "backups").glob("*.sqlite3")
