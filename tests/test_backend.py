@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from temakeria import create_app
 from temakeria.__main__ import admin_credentials, configure_password, menu_address
-from temakeria.db import backup_database, connect, get_db, initialize
+from temakeria.db import SCHEMA, backup_database, connect, get_db, initialize
 
 
 class DatabaseTests(unittest.TestCase):
@@ -19,6 +19,7 @@ class DatabaseTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.path = self.root / "dados com espaço" / "catalogo.sqlite3"
+        self.path.parent.mkdir()
         self.backups = self.root / "backups"
 
     def test_restart_keeps_catalog_edits(self):
@@ -40,6 +41,29 @@ class DatabaseTests(unittest.TestCase):
         initialize(self.path)
         with closing(connect(self.path)) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM products").fetchone()[0], 8)
+
+    def test_resumes_interrupted_legacy_initialization(self):
+        with closing(connect(self.path)) as db:
+            db.executescript(";\n".join(SCHEMA))
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 0)
+
+        initialize(self.path)
+        initialize(self.path)
+
+        with closing(connect(self.path)) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM products").fetchone()[0], 8)
+
+    def test_unversioned_catalog_with_data_stays_untouched(self):
+        with closing(connect(self.path)) as db, db:
+            db.executescript(";\n".join(SCHEMA))
+            db.execute("INSERT INTO categories (name, visible) VALUES ('Existente', 1)")
+        original = self.path.read_bytes()
+
+        with self.assertRaises(sqlite3.DatabaseError):
+            initialize(self.path)
+
+        self.assertEqual(self.path.read_bytes(), original)
 
     def test_unrecognized_database_stays_untouched(self):
         for version in (0, 1, 2):

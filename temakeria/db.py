@@ -75,6 +75,23 @@ def check_catalog_schema(db):
     db.execute("SELECT id, password_hash, session_key FROM administrator LIMIT 0")
 
 
+def is_empty_legacy_catalog(db, schema):
+    # The old initializer committed the DDL before inserting the catalog.
+    # SQLite omits IF NOT EXISTS from the SQL stored in sqlite_master.
+    expected = {
+        " ".join(statement.replace(" IF NOT EXISTS ", " ", 1).split())
+        for statement in SCHEMA
+    }
+    actual = {" ".join(row["sql"].split()) for row in schema if row["sql"] is not None}
+    if actual != expected:
+        return False
+    return not db.execute(
+        """SELECT 1 FROM categories
+           UNION ALL SELECT 1 FROM products
+           UNION ALL SELECT 1 FROM administrator LIMIT 1"""
+    ).fetchone()
+
+
 def initialize(path):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with closing(connect(path)) as db:
@@ -84,7 +101,8 @@ def initialize(path):
             if version:
                 check_catalog_schema(db)
             else:
-                if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
+                schema = db.execute("SELECT sql FROM sqlite_master").fetchall()
+                if schema and not is_empty_legacy_catalog(db, schema):
                     raise sqlite3.DatabaseError("O arquivo existente não é um catálogo inicializado.")
                 for statement in SCHEMA:
                     db.execute(statement)

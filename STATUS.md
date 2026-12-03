@@ -23,7 +23,7 @@ backup passou no quick_check do SQLite.
 | Cardápio | Interface azul-marinho e dourada, categorias e busca sem acentos. Catálogo, filtro combinado e estado vazio passaram em Chromium. |
 | Painel | Busca e filtros de categoria e estado, pausa e publicação rápida. O teste de navegador confirmou as mudanças de preço, foto, disponibilidade e visibilidade no cardápio público. O painel permaneceu em loopback. |
 | Instalação | Iniciadores Windows com verificação de pré-requisitos e log do início automático. Os testes de CI exercitaram o atalho em pasta temporária, suas propriedades, o log e o backup. O teste de restauração conferiu credencial, produto e foto. |
-| Homologação técnica | Suíte de 26 testes. Os 26 passaram em Windows e 24 em Linux, com duas verificações exclusivas de Windows. A matriz cobriu Python 3.11 e 3.12. A suíte executada no ZIP extraído passou em Linux. |
+| Homologação técnica | Suíte inicial de 26 testes. Os 26 passaram em Windows e 24 em Linux, com duas verificações exclusivas de Windows. A matriz cobriu Python 3.11 e 3.12. A suíte executada no ZIP extraído passou em Linux. |
 
 A primeira execução da CI encontrou fotos WebP servidas com tipo genérico no
 Windows. O servidor agora envia explicitamente o tipo da imagem. A
@@ -34,6 +34,14 @@ As quatro capturas de navegador e o roteiro reproduzível ficam em
 `docs/evidencias/` no repositório. O workflow gera o ZIP **Temakeria-Windows**
 depois de testar a pasta de entrega. A revisão humana ocorre no
 [PR nº 1](https://github.com/fernandohsmarques04/Cardapio-web-digital-QR-code/pull/1).
+
+## Correção após revisão
+
+Uma instalação interrompida na versão anterior podia deixar o esquema vazio
+gravado no disco antes da carga inicial do catálogo. A inicialização agora
+retoma esse caso dentro da transação quando o esquema corresponde ao esperado
+e as três tabelas estão vazias. A suíte inclui testes para essa retomada e
+para a preservação de bancos sem versão que já contêm dados.
 
 ## Próxima etapa no restaurante
 
