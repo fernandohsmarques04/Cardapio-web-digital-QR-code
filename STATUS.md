@@ -71,3 +71,11 @@ O [PR nº 1](https://github.com/fernandohsmarques04/Cardapio-web-digital-QR-code
 reúne os links para a revisão e o ZIP atualizado. A aprovação humana do PR
 e os itens dependentes do PC, do catálogo real e da rede permanecem no
 [checklist presencial](docs/HOMOLOGACAO.md).
+
+## Cópia do cardápio do Delivery In Box
+
+A cópia de 4 de dezembro de 2026 inclui 198 produtos ativos da Temakeria e
+107 fotos distintas obtidas do catálogo público. O importador é executado no
+Windows pelo arquivo `Importar-Delivery.cmd`, cria backup e acrescenta os
+itens como indisponíveis para conferência dos preços. O catálogo real do
+restaurante só é alterado após a confirmação do operador no próprio PC.

@@ -51,6 +51,26 @@ No Linux ou macOS, use `python3 -m venv .venv` e substitua
 A primeira inicialização importa o catálogo de exemplo e suas fotos. A **Surpresa do Cheff** vem com o valor inicial de **R$ 150,00** (valor inicial a confirmar com o cliente). Os demais pratos entram como
 indisponíveis e sem preço. Confira o catálogo no painel antes de imprimir o QR.
 
+### Copiar o catálogo do Delivery In Box
+
+O pacote traz uma cópia do catálogo de 4 de dezembro de 2026 com 198 produtos
+ativos na origem e 107 fotos distintas, baixadas das miniaturas públicas.
+O arquivo `catalogo_delivery/catalogo.json` guarda as descrições e os preços
+das opções quando informados pelo delivery.
+
+1. Configure o painel e feche a janela do sistema.
+2. Dê dois cliques em `Importar-Delivery.cmd` e confirme. O programa cria um
+   backup e acrescenta os produtos como indisponíveis. Produtos com mesmo nome
+   na mesma categoria ficam como estavam.
+3. Abra `Iniciar-Temakeria.cmd`. Confira nomes, fotos, descrições e preços
+   do restaurante antes de disponibilizar cada item no painel.
+
+O painel usa uma foto por produto. A importação usa a primeira foto da lista.
+Itens com preço total definido por opções ficam sem preço-base para revisão.
+As opções permanecem no JSON para consulta, pois o painel cadastra um preço
+por produto. Itens ativos do Almoço fazem parte da cópia. Confirme os horários
+locais antes de disponibilizá-los.
+
 ### Iniciar ao entrar no Windows
 
 Depois de configurar a senha, abra `Ativar-Inicio-Automatico.cmd` na pasta

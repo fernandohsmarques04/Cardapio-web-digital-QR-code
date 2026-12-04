@@ -1,6 +1,7 @@
 # Histórico de alterações
 
 ## Em revisão no PR nº 1
+- Cópia de produtos, descrições, preços e fotos do Delivery In Box para revisão no painel, com backup antes da importação.
 
 - Cardápio público responsivo com busca sem acentos e filtro por categoria.
 - Painel local com busca, filtros e controle de disponibilidade na lista de produtos.

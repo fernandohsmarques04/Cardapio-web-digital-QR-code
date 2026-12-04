@@ -234,8 +234,8 @@ def edit_product(product_id=None):
         try:
             if category_id is None:
                 raise ValueError("Selecione uma categoria existente.")
-            if not 1 <= len(product["name"]) <= 120 or len(product["description"]) > 600:
-                raise ValueError("Informe um nome de até 120 caracteres e uma descrição de até 600.")
+            if not 1 <= len(product["name"]) <= 120 or len(product["description"]) > 1000:
+                raise ValueError("Informe um nome de até 120 caracteres e uma descrição de até 1000.")
             price_cents = parse_price(product["price"])
             if price_cents is None and product["available"]:
                 raise ValueError("Informe um preço antes de publicar o produto.")

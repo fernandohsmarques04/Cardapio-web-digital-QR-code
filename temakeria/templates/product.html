@@ -16,7 +16,7 @@
         {% endfor %}
       </select>
     </label>
-    <label>Descrição <textarea name="description" maxlength="600" rows="3">{{ product.description }}</textarea></label>
+    <label>Descrição <textarea name="description" maxlength="1000" rows="3">{{ product.description }}</textarea></label>
     <label>Preço (R$) <input name="price" inputmode="decimal" value="{{ product.price }}" maxlength="10" placeholder="29,90" aria-describedby="price-help"></label>
     <small id="price-help">Para publicar um produto, informe o preço.</small>
     <label class="check"><input type="checkbox" name="price_from" {% if product.price_from %}checked{% endif %}> Exibir preço como “A partir de”</label>

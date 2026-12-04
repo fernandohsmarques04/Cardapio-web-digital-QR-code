@@ -41,7 +41,7 @@ jobs:
           PYTHONDONTWRITEBYTECODE: '1'
         run: |
           mkdir -p entrega/Temakeria
-          git archive HEAD -- temakeria assets tests '*.cmd' requirements.txt endereco-cardapio.example.txt README.md STATUS.md ROADMAP.md CHANGELOG.md docs | tar -x -C entrega/Temakeria
+          git archive HEAD -- temakeria assets catalogo_delivery tests '*.cmd' requirements.txt endereco-cardapio.example.txt README.md STATUS.md ROADMAP.md CHANGELOG.md docs | tar -x -C entrega/Temakeria
           cd entrega/Temakeria
           find . -type f | LC_ALL=C sort > "$RUNNER_TEMP/temakeria-inventario.txt"
           python -m pip install -r requirements.txt
@@ -74,3 +74,6 @@ jobs:
           path: pacote extraido
       - run: python -m pip install pywinpty
       - run: python scripts/testar_primeiro_inicio.py "pacote extraido/Temakeria"
+      - name: Importar a cópia do Delivery In Box
+        working-directory: pacote extraido/Temakeria
+        run: .\.venv\Scripts\python.exe -m temakeria.importar_delivery
