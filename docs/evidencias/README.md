@@ -1,8 +1,24 @@
-# Validação em navegador
+# Evidências de validação
+
+## CI e pacote
+
+| Execução | Revisão | Evidência |
+| --- | --- | --- |
+| [15 — push](https://github.com/fernandohsmarques04/Cardapio-web-digital-QR-code/actions/runs/47155770272) | `f9ade38` | Oito jobs aprovados. Artefato Windows `15750038904`. |
+| [16 — PR nº 1](https://github.com/fernandohsmarques04/Cardapio-web-digital-QR-code/actions/runs/47155785922) | `f9ade38` | Oito jobs aprovados. Artefato Windows `15751344177`, baixado e inspecionado na auditoria. |
+
+A matriz inclui Ubuntu e Windows com Python 3.11, 3.12 e 3.15. Os outros
+jobs geram o pacote e testam seu primeiro início em Windows. A
+[descrição do PR](https://github.com/fernandohsmarques04/Cardapio-web-digital-QR-code/pull/1)
+vincula a revisão da auditoria à respectiva execução e ao pacote atualizado.
+
+## Navegador
 
 Chromium 156.0.8078.79, controlado por Playwright 1.65.3, executou os fluxos
 com duas instâncias Flask/Waitress em loopback e um banco SQLite temporário
-por formato de tela. As capturas usam produtos de demonstração.
+por formato de tela. As capturas versionadas foram incluídas em `7a151c7`
+e usam produtos de demonstração. A auditoria repetiu o roteiro nos dois
+formatos sobre `f9ade38`.
 
 | Interface | Desktop 1440 × 960 | Celular simulado 390 × 844 |
 | --- | --- | --- |

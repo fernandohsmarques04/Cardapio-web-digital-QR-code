@@ -37,12 +37,16 @@ jobs:
           python-version: '3.12'
       - name: Montar e testar a pasta de entrega
         shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
         run: |
           mkdir -p entrega/Temakeria
-          git archive HEAD -- temakeria assets tests '*.cmd' requirements.txt endereco-cardapio.example.txt README.md STATUS.md ROADMAP.md | tar -x -C entrega/Temakeria
+          git archive HEAD -- temakeria assets tests '*.cmd' requirements.txt endereco-cardapio.example.txt README.md STATUS.md ROADMAP.md CHANGELOG.md docs | tar -x -C entrega/Temakeria
           cd entrega/Temakeria
+          find . -type f | LC_ALL=C sort > "$RUNNER_TEMP/temakeria-inventario.txt"
           python -m pip install -r requirements.txt
-          python -B -m unittest discover -s tests -v
+          python -m unittest discover -s tests -v
+          find . -type f | LC_ALL=C sort | diff -u "$RUNNER_TEMP/temakeria-inventario.txt" -
       - uses: actions/upload-artifact@v6
         with:
           name: Temakeria-Windows

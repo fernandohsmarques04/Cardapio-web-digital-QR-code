@@ -43,12 +43,6 @@ retoma esse caso dentro da transação quando o esquema corresponde ao esperado
 e as três tabelas estão vazias. A suíte inclui testes para essa retomada e
 para a preservação de bancos sem versão que já contêm dados.
 
-## Próxima etapa no restaurante
-
-1. Confirmar com o responsável nomes, disponibilidade, fotos e preços. O valor inicial da Surpresa do Cheff precisa de aprovação.
-2. Instalar o pacote no PC definitivo, configurar senha e URL do cardápio, sair e entrar no Windows para conferir o atalho e o log. Fazer backup e ensaiar a restauração em uma pasta de teste.
-3. Escanear o QR impresso em celulares reais no Wi-Fi de clientes e em dados móveis. Para acesso externo, validar o endereço HTTPS definitivo e o túnel apontando exclusivamente para a porta pública.
-
 ## Abertura pelo Explorador do Windows
 
 O iniciador aberto diretamente no ZIP pode ser copiado sozinho para uma pasta
@@ -61,3 +55,19 @@ dos dois serviços.
 O log da instalação em Windows x64 com Python 3.15 mostrou que o pip tentou
 compilar o Pillow 12.2.0. A distribuição agora usa Pillow 13.0.0, que publica
 o wheel para essa combinação. A matriz de regressão inclui Python 3.15.
+
+## Auditoria técnica e homologação presencial
+
+A referência `f9ade38` teve oito jobs aprovados em cada uma das execuções
+[15](https://github.com/fernandohsmarques04/Cardapio-web-digital-QR-code/actions/runs/47155770272)
+e [16](https://github.com/fernandohsmarques04/Cardapio-web-digital-QR-code/actions/runs/47155785922).
+A revisão técnica repetiu a suíte em Linux (26 aprovações, três casos
+exclusivos de Windows) e o E2E em Chromium nos dois formatos. O ZIP de
+referência foi comparado com o código versionado. O workflow agora evita
+os três arquivos de cache observados no pacote anterior.
+
+O [relatório](docs/AUDITORIA.md) documenta verificações e riscos residuais.
+O [PR nº 1](https://github.com/fernandohsmarques04/Cardapio-web-digital-QR-code/pull/1)
+reúne os links para a revisão e o ZIP atualizado. A aprovação humana do PR
+e os itens dependentes do PC, do catálogo real e da rede permanecem no
+[checklist presencial](docs/HOMOLOGACAO.md).

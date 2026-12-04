@@ -93,7 +93,7 @@ IP do PC novo.
    rede local. Se a rede de visitantes isolar os dispositivos do PC, use o
    endereço público descrito abaixo.
 3. Na pasta do projeto, crie um arquivo de texto chamado
-   `endereco-cardapio.txt` e coloque o endereço real do PC na primeira linha.
+   `endereco-cardapio.txt` contendo apenas a URL do cardápio.
    Exemplo para `192.168.1.50`: `http://192.168.1.50:8080/cardapio`.
    Salve e abra novamente `Iniciar-Temakeria.cmd`.
 
@@ -160,13 +160,11 @@ publicação com preço e foto, a remoção da foto e a ocultação do produto a
 desativar sua categoria. Uma cópia do backup foi restaurada em outro arquivo
 SQLite e passou no teste de integridade.
 
-## Pendências de homologação
+## Homologação no restaurante
 
-1. Confirmar nomes, preços e imagens do catálogo com o restaurante.
-2. Instalar no Windows e validar os scripts de inicialização, início
-   automático, backup e restauração no computador do restaurante.
-3. Configurar a URL definitiva, escanear o QR em celulares e validar o acesso
-   pelo Wi-Fi do restaurante e por dados móveis, conforme a implantação.
+Use o [checklist presencial](docs/HOMOLOGACAO.md) para registrar a versão
+instalada e validar catálogo, backup, rede e leitura do QR antes da impressão.
+Os resultados técnicos estão no [relatório de auditoria](docs/AUDITORIA.md).
 
 ## Origem do código
 
