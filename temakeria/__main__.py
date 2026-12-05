@@ -5,6 +5,7 @@ import secrets
 import sqlite3
 import webbrowser
 from contextlib import closing
+from ipaddress import ip_address
 from pathlib import Path
 from threading import Thread
 from urllib.parse import urlsplit
@@ -16,19 +17,32 @@ from . import ROOT, create_app
 from .db import backup_database, connect, initialize
 
 
+def is_menu_host(host):
+    if not host:
+        return False
+    host = host.rstrip(".").lower()
+    if host == "localhost" or host.endswith(".localhost"):
+        return False
+    try:
+        address = ip_address(host)
+    except ValueError:
+        return bool(host)
+    address = getattr(address, "ipv4_mapped", None) or address
+    return not (address.is_loopback or address.is_unspecified or address.is_multicast)
+
+
 def menu_address(value):
     try:
         parts = urlsplit(value)
         valid = (
-            parts.scheme in {"http", "https"} and parts.hostname
-            and parts.hostname not in {"127.0.0.1", "::1", "localhost", "0.0.0.0", "::"}
+            parts.scheme in {"http", "https"} and is_menu_host(parts.hostname)
+            and parts.port != 0
             and parts.username is None and parts.password is None
             and parts.path in {"", "/", "/cardapio", "/cardapio/"}
             and not parts.query and not parts.fragment
             and not any(char.isspace() for char in value)
         )
         if valid:
-            parts.port  # Validate an explicitly supplied port.
             return f"{parts.scheme}://{parts.netloc}/cardapio"
     except ValueError:
         pass
@@ -86,7 +100,10 @@ def main():
         print(f"Backup criado em {snapshot.resolve()}")
         return
 
-    initialize(args.database)
+    try:
+        initialize(args.database)
+    except (OSError, sqlite3.Error) as error:
+        parser.exit(1, f"Falha ao abrir o catálogo: {error}\n")
     if args.command == "init-admin":
         configure_password(args.database, parser, replace=True)
         print("Reinicie o servidor se ele estiver em execução.")

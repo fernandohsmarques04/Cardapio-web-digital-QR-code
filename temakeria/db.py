@@ -8,13 +8,14 @@ from uuid import uuid4
 from flask import current_app, g
 
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS categories (
+SCHEMA_VERSION = 1
+SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS categories (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL COLLATE NOCASE UNIQUE,
     visible INTEGER NOT NULL CHECK (visible IN (0, 1))
-);
-CREATE TABLE IF NOT EXISTS products (
+)""",
+    """CREATE TABLE IF NOT EXISTS products (
     id INTEGER PRIMARY KEY,
     category_id INTEGER NOT NULL REFERENCES categories(id),
     name TEXT NOT NULL,
@@ -26,14 +27,14 @@ CREATE TABLE IF NOT EXISTS products (
     photo BLOB,
     CHECK (available = 0 OR price_cents IS NOT NULL),
     CHECK (asset IS NULL OR photo IS NULL)
-);
-CREATE INDEX IF NOT EXISTS product_category ON products(category_id);
-CREATE TABLE IF NOT EXISTS administrator (
+)""",
+    "CREATE INDEX IF NOT EXISTS product_category ON products(category_id)",
+    """CREATE TABLE IF NOT EXISTS administrator (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     password_hash TEXT NOT NULL,
     session_key TEXT NOT NULL
-);
-"""
+)""",
+)
 
 INITIAL_CATALOG = {
     "Combinados": [
@@ -52,56 +53,100 @@ INITIAL_CATALOG = {
 }
 
 
-def connect(path):
-    db = sqlite3.connect(path, timeout=10)
+def connect(path, *, readonly=False):
+    if readonly:
+        uri = f"{Path(path).resolve().as_uri()}?mode=ro"
+        db = sqlite3.connect(uri, uri=True, timeout=10)
+    else:
+        db = sqlite3.connect(path, timeout=10)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys = ON")
     return db
 
 
+def check_catalog_schema(db):
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version != SCHEMA_VERSION:
+        raise sqlite3.DatabaseError(f"Versão de catálogo não suportada: {version}.")
+    # Check the columns consumed by this version, including on restored databases.
+    db.execute("SELECT id, name, visible FROM categories LIMIT 0")
+    db.execute("""SELECT id, category_id, name, description, price_cents, price_from,
+                         available, asset, photo FROM products LIMIT 0""")
+    db.execute("SELECT id, password_hash, session_key FROM administrator LIMIT 0")
+
+
+def is_empty_legacy_catalog(db, schema):
+    # The old initializer committed the DDL before inserting the catalog.
+    # SQLite omits IF NOT EXISTS from the SQL stored in sqlite_master.
+    expected = {
+        " ".join(statement.replace(" IF NOT EXISTS ", " ", 1).split())
+        for statement in SCHEMA
+    }
+    actual = {" ".join(row["sql"].split()) for row in schema if row["sql"] is not None}
+    if actual != expected:
+        return False
+    return not db.execute(
+        """SELECT 1 FROM categories
+           UNION ALL SELECT 1 FROM products
+           UNION ALL SELECT 1 FROM administrator LIMIT 1"""
+    ).fetchone()
+
+
 def initialize(path):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with closing(connect(path)) as db:
-        db.execute("PRAGMA journal_mode = WAL")
-        db.executescript(SCHEMA)
         with db:
             db.execute("BEGIN IMMEDIATE")
-            if db.execute("PRAGMA user_version").fetchone()[0] != 0:
-                return
-            for category, products in INITIAL_CATALOG.items():
-                category_id = db.execute(
-                    "INSERT INTO categories (name, visible) VALUES (?, 1)", (category,)
-                ).lastrowid
-                db.executemany(
-                    "INSERT INTO products (category_id, name, available, asset) VALUES (?, ?, 0, ?)",
-                    [(category_id, name, asset) for name, asset in products],
-                )
-                if category == "Combinados":
-                    db.execute(
-                        """INSERT INTO products
-                           (category_id, name, description, price_cents, price_from, available, asset)
-                           VALUES (?, ?, ?, 15000, 1, 1, 'combinado-chef.webp')""",
-                        (
-                            category_id,
-                            "Surpresa do Cheff",
-                            "Uma seleção surpresa de sushis em 30, 50 ou 100 peças. "
-                            "Consulte os valores de cada tamanho.",
-                        ),
-                    )
-            db.execute("PRAGMA user_version = 1")
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version:
+                check_catalog_schema(db)
+            else:
+                schema = db.execute("SELECT sql FROM sqlite_master").fetchall()
+                if schema and not is_empty_legacy_catalog(db, schema):
+                    raise sqlite3.DatabaseError("O arquivo existente não é um catálogo inicializado.")
+                for statement in SCHEMA:
+                    db.execute(statement)
+                seed_catalog(db)
+                db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        db.execute("PRAGMA journal_mode = WAL")
+
+
+def seed_catalog(db):
+    for category, products in INITIAL_CATALOG.items():
+        category_id = db.execute(
+            "INSERT INTO categories (name, visible) VALUES (?, 1)", (category,)
+        ).lastrowid
+        db.executemany(
+            "INSERT INTO products (category_id, name, available, asset) VALUES (?, ?, 0, ?)",
+            [(category_id, name, asset) for name, asset in products],
+        )
+        if category == "Combinados":
+            db.execute(
+                """INSERT INTO products
+                   (category_id, name, description, price_cents, price_from, available, asset)
+                   VALUES (?, ?, ?, 15000, 1, 1, 'combinado-chef.webp')""",
+                (
+                    category_id,
+                    "Surpresa do Cheff",
+                    "Uma seleção surpresa de sushis em 30, 50 ou 100 peças. "
+                    "Consulte os valores de cada tamanho.",
+                ),
+            )
 
 
 def backup_database(path, directory):
-    source_uri = f"{path.resolve().as_uri()}?mode=ro"
-    with closing(sqlite3.connect(source_uri, uri=True, timeout=10)) as source:
-        if source.execute("PRAGMA user_version").fetchone()[0] == 0:
-            raise sqlite3.DatabaseError("O banco do cardápio ainda não foi inicializado.")
+    with closing(connect(path, readonly=True)) as source:
+        check_catalog_schema(source)
         directory.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(prefix=".backup-", dir=directory) as temporary:
             snapshot = Path(temporary) / "temakeria.sqlite3"
+            snapshot.touch(mode=0o600)
             with closing(sqlite3.connect(snapshot)) as destination:
                 source.backup(destination, pages=128)
                 destination.execute("PRAGMA journal_mode = DELETE")
+                check_catalog_schema(destination)
+                if destination.execute("PRAGMA foreign_key_check").fetchone():
+                    raise sqlite3.DatabaseError("A cópia contém referências inválidas entre tabelas.")
                 if destination.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                     raise sqlite3.DatabaseError("O SQLite encontrou um problema na cópia.")
 
@@ -112,7 +157,7 @@ def backup_database(path, directory):
 
 def get_db():
     if "db" not in g:
-        g.db = connect(current_app.config["DATABASE"])
+        g.db = connect(current_app.config["DATABASE"], readonly=current_app.config["DATABASE_READONLY"])
     return g.db
 
 

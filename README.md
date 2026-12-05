@@ -4,21 +4,28 @@ Aplicação web independente para consulta de cardápio por QR Code e administra
 
 ## Estado do projeto
 
-MVP em validação. O servidor público atende em `/cardapio` (porta 8080); o painel autenticado atende exclusivamente em localhost (porta 8081). O banco de dados é local. A implantação e os testes na rede do cliente ainda estão pendentes.
+O catálogo público atende em `/cardapio` na porta 8080. O painel autenticado
+atende no próprio computador, em `127.0.0.1:8081/admin`. Os dois serviços
+usam o SQLite local. Acompanhe as verificações já executadas em [STATUS.md](STATUS.md)
+e os critérios de homologação em [ROADMAP.md](ROADMAP.md).
 
 ## Funcionalidades
 
-- Cadastro e edição de categorias e produtos; controle de visibilidade e preços.
-- Upload e remoção de fotografias; catálogo público responsivo.
+- Busca de pratos e navegação por categoria no celular e no computador.
+- Cadastro e edição de produtos e categorias, com fotos, preços e visibilidade.
+- Busca, filtros e alteração de disponibilidade diretamente na lista do painel.
 - QR Code para endereço configurado, login administrativo, backup SQLite e inicialização automática no Windows.
 
 ### Instalação no Windows
 
+No GitHub Actions, abra a execução aprovada da versão desejada e baixe o
+artefato **Temakeria-Windows** na seção **Artifacts**.
+
 1. Instale o Python 3.11 ou mais recente com o comando `py` habilitado.
-2. Extraia o ZIP. Se estiver mudando de computador, encerre o servidor antigo
+2. No Explorador do Windows, clique com o botão direito no ZIP e escolha **Extrair Tudo**. Abra a pasta extraída e confira se `Iniciar-Temakeria.cmd` e `requirements.txt` aparecem lado a lado. Escolha uma pasta permanente, com permissão de escrita para a conta que operará o painel. Se estiver mudando de computador, encerre o servidor antigo
    e copie a pasta `data/` para a pasta extraída antes de iniciar.
 3. Dê dois cliques em `Iniciar-Temakeria.cmd`. Na primeira execução, o
-   iniciador baixa as dependências e pede uma senha para o painel. Se você
+   iniciador precisa de acesso à internet para instalar as dependências e pede uma senha de 12 a 128 caracteres para o painel. Se você
    copiou a pasta `data/`, use a senha que já cadastrou.
 4. O painel abre no navegador. Mantenha a janela do iniciador aberta enquanto
    o cardápio estiver em uso.
@@ -43,6 +50,33 @@ No Linux ou macOS, use `python3 -m venv .venv` e substitua
 
 A primeira inicialização importa o catálogo de exemplo e suas fotos. A **Surpresa do Cheff** vem com o valor inicial de **R$ 150,00** (valor inicial a confirmar com o cliente). Os demais pratos entram como
 indisponíveis e sem preço. Confira o catálogo no painel antes de imprimir o QR.
+
+### Copiar o catálogo do Delivery In Box
+
+O pacote traz uma cópia do catálogo de 4 de dezembro de 2026 com 198 produtos
+ativos na origem e 107 fotos distintas, baixadas das miniaturas públicas.
+O arquivo `catalogo_delivery/catalogo.json` guarda as descrições e os preços
+das opções quando informados pelo delivery.
+
+1. Configure o painel e feche a janela do sistema.
+2. Dê dois cliques em `Importar-Delivery.cmd` e confirme. O programa cria um
+   backup e acrescenta os produtos como indisponíveis. Se já existir um
+   produto com o mesmo nome na mesma categoria, o cadastro local é preservado.
+   O identificador do Delivery evita duplicação nas próximas importações,
+   mesmo se você renomear o item no painel.
+3. Abra `Iniciar-Temakeria.cmd`. Confira nomes, fotos, descrições e preços
+   do restaurante antes de disponibilizar cada item no painel.
+
+O painel usa uma foto por produto. A importação usa a primeira foto da lista.
+Itens com preço total definido por opções ficam sem preço-base para revisão.
+As opções permanecem no JSON para consulta, pois o painel cadastra um preço
+por produto. Itens ativos do Almoço fazem parte da cópia. Confirme os horários
+locais antes de disponibilizá-los.
+
+Se um item importado por um pacote antigo já foi renomeado ou movido,
+confira o catálogo antes de rodar a nova importação. Essa versão antiga não
+gravava o identificador de origem. A primeira execução com o pacote atual
+só consegue reconhecer esses cadastros antigos pelo nome e pela categoria.
 
 ### Iniciar ao entrar no Windows
 
@@ -86,7 +120,7 @@ IP do PC novo.
    rede local. Se a rede de visitantes isolar os dispositivos do PC, use o
    endereço público descrito abaixo.
 3. Na pasta do projeto, crie um arquivo de texto chamado
-   `endereco-cardapio.txt` e coloque o endereço real do PC na primeira linha.
+   `endereco-cardapio.txt` contendo apenas a URL do cardápio.
    Exemplo para `192.168.1.50`: `http://192.168.1.50:8080/cardapio`.
    Salve e abra novamente `Iniciar-Temakeria.cmd`.
 
@@ -109,16 +143,55 @@ QR, teste esse endereço em um celular no Wi-Fi e depois com o Wi-Fi desligado.
 O banco permanece no PC. Não publique a porta administrativa nem arquivos de dados, backups ou credenciais.
 
 
+### Diagnóstico de instalação e acesso
+
+| Sintoma | Como verificar |
+| --- | --- |
+| O serviço parou após o login no Windows | Leia as últimas linhas de `data/inicio-automatico.log` com `Get-Content .\data\inicio-automatico.log -Tail 30`. O iniciador registra a hora da tentativa e, em caso de encerramento normal ou erro, o código de saída. |
+| O log informa porta em uso | Rode `Get-NetTCPConnection -State Listen -LocalPort 8080,8081` e verifique o processo pelo `OwningProcess`. Se a própria Temakeria já estiver aberta, use a instância existente. |
+| O cardápio abre no PC, mas o celular não conecta | Abra a URL do QR diretamente no navegador do celular. Confira o IPv4 atual do PC, o perfil privado do firewall e se o Wi-Fi de visitantes permite alcançar o PC. |
+| O QR abre no Wi-Fi e falha nos dados móveis | Confira se o QR usa o domínio HTTPS definitivo e se o túnel está conectado ao serviço público na porta 8080. |
+| O painel não oferece um QR para download | Confira o conteúdo de `endereco-cardapio.txt`, encerre e reinicie a aplicação e faça login novamente. |
+
+Para ensaiar a criação do atalho em uma pasta comum, execute, no PowerShell
+da instalação, `.\Ativar-Inicio-Automatico.cmd --destino ".\teste-atalho"`.
+Confira nas propriedades do atalho o caminho de `Iniciar-Temakeria.cmd`, o
+argumento `--automatico` e a pasta da instalação. Para ativar no login, abra o
+mesmo iniciador de configuração sem argumentos.
+
+### Atualizar ou voltar à versão anterior
+
+1. Gere um backup e confira se o arquivo datado apareceu em `backups/`.
+2. Encerre o servidor e extraia a nova versão em outra pasta. Copie `data/`
+   e, se existir, `endereco-cardapio.txt` para a nova pasta.
+3. Execute `Iniciar-Temakeria.cmd`. Confira o login, um preço, uma fotografia e
+   a URL do QR. Ative o início automático na nova pasta.
+4. Para reverter logo após o teste, encerre a nova instância e inicie a
+   anterior. Se o restaurante já cadastrou dados na nova versão, preserve esse
+   banco e seu backup antes de voltar ao catálogo anterior.
+
 ## Testes de regressão
 
 Após instalar as dependências, execute `python -m unittest discover -s tests -v`. A suíte usa um banco temporário, sem alterar o catálogo real.
 
-## Próximos passos
+## Validação local
 
-1. Executar a suíte de testes e validar o fluxo completo de edição.
-2. Confirmar preços e imagens do catálogo com o cliente.
-3. Validar acesso em celulares, QR Code e restauração de backup.
-4. Instalar no computador do restaurante e homologar.
+Os testes cobrem o catálogo público, o painel, fotos, preços, disponibilidade,
+autenticação, CSRF, QR e restauração do catálogo. No Windows a suíte também
+exercita o iniciador automático, o log, a criação de atalho em pasta temporária
+e o comando de backup. Consulte os resultados por plataforma em [STATUS.md](STATUS.md).
+
+Com os dois servidores Waitress em execução, foram verificados por HTTP o
+login, o download do QR, o cadastro e a edição de categoria e produto, a
+publicação com preço e foto, a remoção da foto e a ocultação do produto ao
+desativar sua categoria. Uma cópia do backup foi restaurada em outro arquivo
+SQLite e passou no teste de integridade.
+
+## Homologação no restaurante
+
+Use o [checklist presencial](docs/HOMOLOGACAO.md) para registrar a versão
+instalada e validar catálogo, backup, rede e leitura do QR antes da impressão.
+Os resultados técnicos estão no [relatório de auditoria](docs/AUDITORIA.md).
 
 ## Origem do código
 
