@@ -65,3 +65,27 @@ auditoria.
 Nesta revisão não foi identificada falha crítica em aberto dentro do escopo
 testado. A revisão humana do PR e a validação presencial continuam registradas
 no [checklist](HOMOLOGACAO.md).
+
+## Auditoria da importação Delivery In Box
+
+A cópia contém 198 produtos de cinco seções e referências para 107 fotos
+WebP distintas. Cada registro recebeu o identificador público do Delivery.
+A comparação com a cópia anterior confirmou que preços, opções, textos e
+referências de fotos foram preservados.
+
+A revisão reproduziu dois defeitos em SQLite temporário. Um preço em texto
+e um arquivo inválido podiam ser gravados como preço e foto. Um produto
+editado era recriado porque a busca de duplicidades usava nome e categoria.
+
+O importador agora valida os tipos e limites usados no painel, confere o
+formato e a dimensão das fotos antes da escrita e associa cada identificador
+do Delivery ao produto local em transação SQLite. Importações futuras
+preservam preços, disponibilidade, fotos e nomes alterados no painel. A
+primeira execução associa cadastros anteriores com o mesmo nome e categoria.
+Se um item de uma versão anterior já foi renomeado ou movido antes de
+receber essa associação, a identificação ainda depende de conferência manual.
+
+Foi repetida a importação da cópia inteira em banco descartável. Foram
+inseridos 198 novos itens na primeira execução e zero na segunda. Os casos
+automatizados também verificam recusa de preço em texto e imagem inválida,
+preservação de produto existente e repetição após renomear item e categoria.

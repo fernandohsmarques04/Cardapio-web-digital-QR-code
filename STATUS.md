@@ -79,3 +79,16 @@ A cópia de 4 de dezembro de 2026 inclui 198 produtos ativos da Temakeria e
 Windows pelo arquivo `Importar-Delivery.cmd`, cria backup e acrescenta os
 itens como indisponíveis para conferência dos preços. O catálogo real do
 restaurante só é alterado após a confirmação do operador no próprio PC.
+
+### Auditoria da importação
+
+A revisão corrigiu a aceitação de preço em texto e foto inválida e a
+duplicação depois de renomear item ou categoria. A série do PR inclui
+verificação do arquivo WebP e do catálogo antes da escrita e associação
+transacional do identificador do Delivery ao produto local. O ensaio em
+banco de teste importou 198 registros e uma repetição acrescentou zero.
+
+A suíte local executou 31 casos, com 28 aprovações e três casos exclusivos
+de Windows ignorados. A matriz da revisão e o ZIP correspondente são
+vinculados na descrição do PR. A verificação do catálogo real, dos preços
+do salão, do QR e da rede do restaurante segue no checklist presencial.

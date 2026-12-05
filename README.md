@@ -60,8 +60,10 @@ das opções quando informados pelo delivery.
 
 1. Configure o painel e feche a janela do sistema.
 2. Dê dois cliques em `Importar-Delivery.cmd` e confirme. O programa cria um
-   backup e acrescenta os produtos como indisponíveis. Produtos com mesmo nome
-   na mesma categoria ficam como estavam.
+   backup e acrescenta os produtos como indisponíveis. Se já existir um
+   produto com o mesmo nome na mesma categoria, o cadastro local é preservado.
+   O identificador do Delivery evita duplicação nas próximas importações,
+   mesmo se você renomear o item no painel.
 3. Abra `Iniciar-Temakeria.cmd`. Confira nomes, fotos, descrições e preços
    do restaurante antes de disponibilizar cada item no painel.
 
@@ -70,6 +72,11 @@ Itens com preço total definido por opções ficam sem preço-base para revisão
 As opções permanecem no JSON para consulta, pois o painel cadastra um preço
 por produto. Itens ativos do Almoço fazem parte da cópia. Confirme os horários
 locais antes de disponibilizá-los.
+
+Se um item importado por um pacote antigo já foi renomeado ou movido,
+confira o catálogo antes de rodar a nova importação. Essa versão antiga não
+gravava o identificador de origem. A primeira execução com o pacote atual
+só consegue reconhecer esses cadastros antigos pelo nome e pela categoria.
 
 ### Iniciar ao entrar no Windows
 

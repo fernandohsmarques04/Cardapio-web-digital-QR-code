@@ -2,6 +2,8 @@
 
 ## Em revisão no PR nº 1
 - Cópia de produtos, descrições, preços e fotos do Delivery In Box para revisão no painel, com backup antes da importação.
+- Validação dos preços e fotos do catálogo de origem e proteção contra
+  duplicação após edição local com o identificador do Delivery.
 
 - Cardápio público responsivo com busca sem acentos e filtro por categoria.
 - Painel local com busca, filtros e controle de disponibilidade na lista de produtos.
