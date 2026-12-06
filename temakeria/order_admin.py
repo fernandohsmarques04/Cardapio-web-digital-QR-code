@@ -11,7 +11,7 @@ from flask import abort, current_app, flash, redirect, render_template, request,
 from .admin import admin, login_required
 from .db import get_db
 from .printing import configured_printer
-from .orders import TABLE_PREFIX
+from .orders import TABLE_PREFIX, order_products
 
 
 @admin.get("/pedidos")
@@ -27,6 +27,20 @@ def orders_dashboard():
         )
     ]
     return render_template("orders_admin.html", orders=orders, printer=configured_printer())
+
+
+@admin.post("/pedidos/liberar-produtos")
+@login_required
+def enable_order_products():
+    db = get_db()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        products = order_products(db, include_disabled=True)
+        ids = [(product_id,) for product_id in products]
+        db.executemany("UPDATE products SET available = 1 WHERE id = ?", ids)
+        db.executemany("INSERT OR IGNORE INTO order_products VALUES (?)", ids)
+    flash(f"{len(ids)} produtos aptos estão disponíveis para pedidos.")
+    return redirect(url_for("admin.orders_dashboard"), code=303)
 
 
 @admin.get("/mesas")

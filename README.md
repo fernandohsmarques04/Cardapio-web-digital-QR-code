@@ -221,6 +221,13 @@ no mesmo Wi-Fi e envie um pedido. O teste usa `data/teste-pedidos.sqlite3`.
 O botão de envio usa a impressora escolhida no assistente, quando houver.
 A versão de uso do salão é aberta por **Iniciar-Temakeria.cmd**.
 
+Depois de conferir o catálogo, use **Pedidos de mesa → Liberar produtos
+aptos** para ativar em lote. A liberação torna os itens elegíveis disponíveis
+no cardápio e para pedidos pelo QR. Produtos de categorias ocultas, sem
+preço definido, com opções pendentes ou com adicionais sem valor informado
+exigem revisão individual. Use **Produtos → Editar** para ajustar a
+disponibilidade depois da liberação.
+
 1. No painel, confira as opções e marque **Disponível no cardápio** e **Aceitar
    pedidos da mesa para este produto** nos itens que podem ser vendidos. Para
    itens com preço-base, aprove as opções sem preço informado apenas se elas

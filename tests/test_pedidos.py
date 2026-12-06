@@ -104,6 +104,26 @@ class PedidosTests(unittest.TestCase):
         self.assertEqual(self.public.get(self.url).status_code, 404)
         self.assertEqual(self.order().status_code, 404)
 
+    def test_liberacao_em_lote_respeita_preco_categoria_e_aprovacao(self):
+        with closing(connect(self.database)) as db, db:
+            category = db.execute(
+                "INSERT INTO categories (name, visible) VALUES ('Oculta', 0)"
+            ).lastrowid
+            db.execute("INSERT INTO products (category_id, name, price_cents, available) VALUES (?, 'Oculto', 2500, 0)", (category,))
+            db.execute("UPDATE products SET price_cents = 2500 WHERE name = 'Combinado Tradicional'")
+            db.execute("UPDATE delivery_options SET approved = 0 WHERE product_id = ?", (self.product_id,))
+            db.execute("UPDATE products SET available = 0 WHERE id = ?", (self.product_id,))
+        path = "/admin/pedidos/liberar-produtos"
+        self.assertEqual(self.admin.post(path).status_code, 400)
+        for _ in range(2):
+            self.assertEqual(self.admin.post(path, data={"csrf": "csrf-admin"}).status_code, 303)
+        html = self.public.get(self.url).get_data(as_text=True)
+        self.assertIn("Combinado Tradicional", html)
+        for name in ("Temaki de teste", "Oculto", "Poke de camarão", "Surpresa do Cheff"):
+            self.assertNotIn(name, html)
+        with closing(connect(self.database)) as db:
+            self.assertEqual(db.execute("SELECT available FROM products WHERE id = ?", (self.product_id,)).fetchone()[0], 0)
+
     @unittest.skipUnless(sys.platform == "win32", "Usa o spooler do Windows")
     def test_impressora_desconhecida_no_windows(self):
         self.assertEqual(self.order().status_code, 201)

@@ -9,6 +9,11 @@
 <div class="panel">
   <h1>Pedidos de mesa</h1>
   <nav class="panel-nav"><a href="{{ url_for('admin.dining_tables') }}">Configurar mesas e QR</a></nav>
+  <form method="post" action="{{ url_for('admin.enable_order_products') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <p>Libera para pedidos os produtos de categorias visíveis com preço definido e opções conferidas.</p>
+    <button class="button secondary" type="submit">Liberar produtos aptos</button>
+  </form>
   {% if printer %}<p>Fila de impressão do Windows · {{ printer }}</p>{% else %}<p>Configure a impressora para enviar as comandas pendentes.</p>{% endif %}
   <label class="check"><input id="auto-update-orders" type="checkbox" checked> Atualizar lista a cada 10 segundos</label>
 </div>

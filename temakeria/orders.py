@@ -15,15 +15,16 @@ customer_orders = Blueprint("customer_orders", __name__, url_prefix=TABLE_PREFIX
 KEY_PATTERN = re.compile(r"[A-Za-z0-9_-]{32}")
 
 
-def order_products(db):
+def order_products(db, *, include_disabled=False):
     options = delivery_options(db, approved_only=False)
     result = {}
     for row in db.execute(
         """SELECT p.id, p.name, p.price_cents, p.price_from, c.name AS category
-           FROM order_products op JOIN products p ON p.id = op.product_id
+           FROM products p LEFT JOIN order_products op ON p.id = op.product_id
            JOIN categories c ON c.id = p.category_id
-           WHERE p.available = 1 AND c.visible = 1
-           ORDER BY c.id, p.id"""
+           WHERE c.visible = 1 AND p.price_cents IS NOT NULL
+             AND (? OR (p.available = 1 AND op.product_id IS NOT NULL))
+           ORDER BY c.id, p.id""", (include_disabled,)
     ):
         choices = options.get(row["id"])
         if choices and not choices["approved"]:
@@ -39,6 +40,8 @@ def order_products(db):
                     continue
                 items.append(dict(item, index=index, cents=price if price is not None else 0))
         variants = bool(choices and choices["replaces_base"])
+        if include_disabled and not variants and any(item["preco_centavos"] is None for item in items):
+            continue
         if variants and not items:
             continue
         result[row["id"]] = dict(row, choices=items, variants=variants)

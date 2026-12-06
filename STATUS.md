@@ -130,3 +130,7 @@ de impressão do Windows. A demonstração cria a Mesa 1 e um produto em
 SQLite isolado. A suíte Linux executou 40 casos, com 36 aprovações e quatro
 casos exclusivos de Windows ignorados. A CI exercita os dois novos
 iniciadores no ZIP extraído e compara o banco normal durante o ensaio.
+
+A liberação em lote fica em **Pedidos de mesa** e considera os mesmos
+critérios de preço e visibilidade do pedido. A suíte local executou
+41 casos, com 37 aprovações e quatro casos exclusivos de Windows ignorados.
