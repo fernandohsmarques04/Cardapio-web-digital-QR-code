@@ -21,7 +21,22 @@ echo Instalando as dependencias da Temakeria...
 if errorlevel 1 goto falha
 
 :iniciar
+if /i "%~1"=="--configurar-pedidos" goto configurar_pedidos
+if /i "%~1"=="--teste-pedidos" goto testar_pedidos
 ".venv\Scripts\python.exe" -m temakeria serve --setup-admin --open-panel
+if errorlevel 1 goto falha
+popd
+exit /b 0
+
+:configurar_pedidos
+".venv\Scripts\python.exe" -m temakeria configurar-pedidos
+if errorlevel 1 goto falha
+popd
+pause
+exit /b 0
+
+:testar_pedidos
+".venv\Scripts\python.exe" -m temakeria serve --demo-orders --setup-admin --open-panel
 if errorlevel 1 goto falha
 popd
 exit /b 0

@@ -24,3 +24,7 @@ mesmo envio deve devolver o número original. O preço é conferido no servidor
 e preservado na comanda. A impressão usa a fila do Windows e permite
 reimpressão manual após conferência. A aceitação operacional exige verificar
 o papel com a impressora e o QR com a rede do salão.
+
+Na entrega Windows, o assistente deve selecionar o endereço da rede e
+a fila instalada sem edição manual. O iniciador de demonstração deve
+oferecer uma mesa e um produto fictícios em um banco separado.

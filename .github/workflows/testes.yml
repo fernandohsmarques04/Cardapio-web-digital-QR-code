@@ -77,3 +77,5 @@ jobs:
       - name: Importar a cópia do Delivery In Box
         working-directory: pacote extraido/Temakeria
         run: .\.venv\Scripts\python.exe -m temakeria.importar_delivery
+      - name: Verificar assistente e teste de pedidos
+        run: python scripts/testar_primeiro_inicio.py "pacote extraido/Temakeria" --pedidos

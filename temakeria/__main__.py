@@ -1,10 +1,13 @@
 import argparse
 import hashlib
 import hmac
+import json
 import getpass
 import os
 import secrets
 import sqlite3
+import subprocess
+import sys
 import webbrowser
 from contextlib import closing
 from ipaddress import ip_address
@@ -16,6 +19,7 @@ from waitress import create_server
 from werkzeug.security import generate_password_hash
 
 from . import ROOT, create_app
+from .configurar_pedidos import configure, detect_windows_devices, prepare_demo
 from .db import backup_database, connect, initialize
 from .printing import print_loop, recover_interrupted_prints
 
@@ -82,6 +86,7 @@ def main():
     parser.add_argument("--database", type=Path, default=ROOT / "data" / "temakeria.sqlite3")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init-admin", help="Define ou troca a senha do painel")
+    commands.add_parser("configurar-pedidos", help="Configura o QR e a impressora no Windows")
     backup = commands.add_parser("backup", help="Salva uma cópia do catálogo e das fotos")
     backup.add_argument("--destino", type=Path, default=ROOT / "backups")
     serve = commands.add_parser("serve", help="Inicia o cardápio e o painel")
@@ -91,7 +96,17 @@ def main():
     serve.add_argument("--menu-url", type=menu_address, default=os.environ.get("TEMAKERIA_MENU_URL"))
     serve.add_argument("--setup-admin", action="store_true", help="Pede uma senha na primeira execução")
     serve.add_argument("--open-panel", action="store_true", help="Abre o painel no navegador padrão")
+    serve.add_argument("--demo-orders", action="store_true", help="Usa um catálogo isolado de demonstração")
     args = parser.parse_args()
+
+    if args.command == "configurar-pedidos":
+        if sys.platform != "win32":
+            parser.error("abra Configurar-Pedidos.cmd no Windows")
+        try:
+            configure(ROOT, *detect_windows_devices())
+        except (OSError, UnicodeError, subprocess.SubprocessError, json.JSONDecodeError, EOFError) as error:
+            parser.exit(1, f"Não foi possível configurar os pedidos: {error}\n")
+        return
 
     if args.command == "backup":
         if not args.database.is_file():
@@ -103,8 +118,13 @@ def main():
         print(f"Backup criado em {snapshot.resolve()}")
         return
 
+    demo = args.command == "serve" and args.demo_orders
+    if demo:
+        args.database = args.database.with_name("teste-pedidos.sqlite3")
     try:
         initialize(args.database)
+        if demo:
+            prepare_demo(args.database)
     except (OSError, sqlite3.Error) as error:
         parser.exit(1, f"Falha ao abrir o catálogo: {error}\n")
     if args.command == "init-admin":
@@ -142,6 +162,8 @@ def main():
         browser_host = f"[{browser_host}]"
     menu_url = args.menu_url or f"http://{browser_host}:{args.public_port}/cardapio"
     panel_url = f"http://127.0.0.1:{args.admin_port}/admin"
+    if demo:
+        print("Demonstração: banco de teste separado, Mesa 1 e Temaki de demonstração.")
     print(f"Cardápio: {menu_url}")
     print(f"Painel:   {panel_url}", flush=True)
     recover_interrupted_prints(args.database)

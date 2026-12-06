@@ -1,7 +1,9 @@
 """Teste de primeira execução do ZIP entregue, em um runner Windows descartável."""
+from contextlib import closing
 from pathlib import Path
 from queue import Empty, Queue
 from secrets import token_urlsafe
+import sqlite3
 import subprocess
 import sys
 from threading import Thread
@@ -12,10 +14,25 @@ from urllib.request import urlopen
 from winpty import PtyProcess
 
 
-def verificar(pasta):
-    if (pasta / ".venv").exists() or (pasta / "data").exists():
-        raise RuntimeError("O teste exige uma extração nova.")
-    processo = PtyProcess.spawn("cmd.exe /d /c Iniciar-Temakeria.cmd", cwd=str(pasta))
+def verificar(pasta, *, demo=False):
+    if demo:
+        launcher = "Testar-Pedidos.cmd"
+        database = pasta / "data" / "teste-pedidos.sqlite3"
+        assert not database.exists()
+        wizard = subprocess.run(
+            ["cmd.exe", "/d", "/c", "Configurar-Pedidos.cmd"], cwd=pasta,
+            input=b"0\r\n0\r\n\r\n", capture_output=True, timeout=60,
+        )
+        assert wizard.returncode == 0, (wizard.stdout, wizard.stderr)
+        assert b"Abra Testar-Pedidos.cmd" in wizard.stdout, wizard.stdout
+        normal_db = pasta / "data" / "temakeria.sqlite3"
+        original_data = normal_db.read_bytes()
+    else:
+        if (pasta / ".venv").exists() or (pasta / "data").exists():
+            raise RuntimeError("O teste exige uma extração nova.")
+        launcher = "Iniciar-Temakeria.cmd"
+        database = pasta / "data" / "temakeria.sqlite3"
+    processo = PtyProcess.spawn(f"cmd.exe /d /c {launcher}", cwd=str(pasta))
     saida = Queue()
 
     def ler_console():
@@ -56,12 +73,20 @@ def verificar(pasta):
                     if monotonic() >= prazo or not processo.isalive():
                         raise
                     sleep(.2)
-        assert (pasta / "data" / "temakeria.sqlite3").is_file()
-        print("Primeira instalação, senha, banco, cardápio e painel verificados.")
+        assert database.is_file()
+        if demo:
+            with closing(sqlite3.connect(database)) as db:
+                token = db.execute("SELECT token FROM dining_tables WHERE number = 1").fetchone()[0]
+            with urlopen(f"http://127.0.0.1:8080/mesa/{token}", timeout=2) as response:
+                assert "Temaki de demonstração" in response.read().decode("utf-8")
+            assert normal_db.read_bytes() == original_data
+            print("Assistente de configuração e Mesa 1 no catálogo isolado verificados.")
+        else:
+            print("Primeira instalação, senha, banco, cardápio e painel verificados.")
     finally:
         if processo.isalive():
             subprocess.run(["taskkill", "/PID", str(processo.pid), "/T", "/F"], check=False)
 
 
 if __name__ == "__main__":
-    verificar(Path(sys.argv[1]).resolve())
+    verificar(Path(sys.argv[1]).resolve(), demo="--pedidos" in sys.argv[2:])

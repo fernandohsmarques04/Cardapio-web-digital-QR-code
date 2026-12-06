@@ -207,6 +207,20 @@ Importação seletiva do código existente no commit `17f08fbad587a66f2f0d976211
 
 ## Receber pedidos das mesas e imprimir comandas
 
+Para testar no seu PC, extraia o ZIP em uma pasta nova. Encerre qualquer
+instância anterior e abra **Configurar-Pedidos.cmd**. O assistente lista os
+endereços IPv4 e as impressoras instaladas no Windows. Escolha o endereço
+da rede usada pelo celular e a fila com o nome da sua térmica. Use a opção
+`0` para testar sem selecionar uma impressora nova. A conexão pode ser
+USB ou de rede, desde que a fila apareça no Windows com o driver instalado.
+
+Abra **Testar-Pedidos.cmd**, crie uma senha de teste e entre no painel.
+A **Mesa 1** e o **Temaki de demonstração** já estarão ativos. Abra
+**Pedidos de mesa → Configurar mesas e QR**, escaneie o QR com o celular
+no mesmo Wi-Fi e envie um pedido. O teste usa `data/teste-pedidos.sqlite3`.
+O botão de envio usa a impressora escolhida no assistente, quando houver.
+A versão de uso do salão é aberta por **Iniciar-Temakeria.cmd**.
+
 1. No painel, confira as opções e marque **Disponível no cardápio** e **Aceitar
    pedidos da mesa para este produto** nos itens que podem ser vendidos. Para
    itens com preço-base, aprove as opções sem preço informado apenas se elas

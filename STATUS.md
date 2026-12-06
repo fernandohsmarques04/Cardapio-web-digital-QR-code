@@ -124,3 +124,9 @@ exclusivos de Windows ignorados. O Chromium confirmou cadastro de mesa,
 geração do QR, envio em tela de celular e atualização da lista no painel.
 O ensaio de recuperação usou uma impressora simulada. A impressão em
 papel depende da térmica, do driver e da largura a serem usados no salão.
+
+O pacote de teste inclui assistente para selecionar a rede IPv4 e a fila
+de impressão do Windows. A demonstração cria a Mesa 1 e um produto em
+SQLite isolado. A suíte Linux executou 40 casos, com 36 aprovações e quatro
+casos exclusivos de Windows ignorados. A CI exercita os dois novos
+iniciadores no ZIP extraído e compara o banco normal durante o ensaio.
