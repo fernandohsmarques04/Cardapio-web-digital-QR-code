@@ -37,6 +37,11 @@ SCHEMA = (
 )""",
 )
 
+LOCAL_ACCESS_SCHEMA = """CREATE TABLE IF NOT EXISTS local_admin_tickets (
+    digest TEXT PRIMARY KEY,
+    expires_at INTEGER NOT NULL
+)"""
+
 ORDER_SCHEMA = (
     """CREATE TABLE IF NOT EXISTS dining_tables (
         id INTEGER PRIMARY KEY,
@@ -133,6 +138,7 @@ def initialize(path):
                     db.execute(statement)
                 seed_catalog(db)
                 db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            db.execute(LOCAL_ACCESS_SCHEMA)
             for statement in ORDER_SCHEMA:
                 db.execute(statement)
         db.execute("PRAGMA journal_mode = WAL")

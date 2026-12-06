@@ -140,3 +140,12 @@ sem catálogo. A suíte Linux executou 42 casos, com 38 aprovações e quatro
 casos exclusivos de Windows ignorados. O teste de recuperação confere
 catálogo, credencial, configurações e bloqueio de sobrescrita. A CI
 exercita o comando de recuperação a partir do ZIP extraído.
+
+## Acesso local pelo iniciador do Windows
+
+O iniciador abre o painel pela sessão normal do navegador, com autorização
+de uso único válida por até 60 segundos. O painel continua em loopback.
+O assistente preserva o catálogo e a credencial do banco recuperado.
+A suíte Linux executou 44 casos, com 40 aprovações e quatro casos
+exclusivos de Windows ignorados. A CI verifica o primeiro início sem
+digitação de senha e recusa a repetição do acesso.

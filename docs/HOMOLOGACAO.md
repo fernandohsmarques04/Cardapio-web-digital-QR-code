@@ -7,7 +7,7 @@ real. Registre evidências sem senhas, cookies ou arquivos de backup.
 
 | Verificação | Critério de aceite | Resultado |
 | --- | --- | --- |
-| Instalação | Extrair todo o ZIP em pasta gravável e abrir `Iniciar-Temakeria.cmd`. O cardápio e a tela do painel respondem no PC. Em uma atualização, confirmar que o catálogo e a senha existentes continuam funcionando. | Pendente |
+| Instalação | Extrair todo o ZIP em pasta gravável e abrir `Iniciar-Temakeria.cmd`. O cardápio responde e o iniciador abre o painel local sem pedir senha. Em uma atualização, confirmar que os dados do catálogo continuam funcionando. | Pendente |
 | Início automático | Ativar na conta responsável, sair e entrar no Windows e abrir o cardápio. Conferir a tentativa correspondente no log local. | Pendente |
 | Catálogo | O responsável confirma nomes, fotos, preços e disponibilidade, incluindo o valor inicial da Surpresa do Cheff. Uma edição de teste aparece após recarregar o cardápio. | Pendente |
 | Catálogo do Delivery | Confirmar que os itens da cópia e suas fotos aparecem no painel após importar. Conferir os preços-base e as 230 opções dos 38 produtos no painel. Aprovar somente os preços válidos para o salão e conferir a exibição no cardápio pelo QR. Se a versão anterior já foi usada, conferir itens renomeados ou movidos. | Pendente |

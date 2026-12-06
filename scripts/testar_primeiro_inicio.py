@@ -1,15 +1,16 @@
 """Teste de primeira execução do ZIP entregue, em um runner Windows descartável."""
 from contextlib import closing
 from pathlib import Path
-from queue import Empty, Queue
-from secrets import token_urlsafe
+from http.cookiejar import CookieJar
+import re
 import sqlite3
 import subprocess
 import sys
 from threading import Thread
 from time import monotonic, sleep
-from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, urlsplit
+from urllib.request import HTTPCookieProcessor, build_opener, urlopen
 
 from winpty import PtyProcess
 
@@ -33,37 +34,21 @@ def verificar(pasta, *, demo=False):
         launcher = "Iniciar-Temakeria.cmd"
         database = pasta / "data" / "temakeria.sqlite3"
     processo = PtyProcess.spawn(f"cmd.exe /d /c {launcher}", cwd=str(pasta))
-    saida = Queue()
 
-    def ler_console():
+    def drenar_console():
         try:
-            while True:
-                trecho = processo.read()
-                if not trecho:
-                    break
-                saida.put(trecho)
+            while processo.read():
+                pass
         except EOFError:
             pass
 
-    Thread(target=ler_console, daemon=True).start()
-    senha = token_urlsafe(20)
+    Thread(target=drenar_console, daemon=True).start()
     try:
-        for prompt in ("Senha do painel", "Repita a senha"):
-            texto = ""
-            prazo = monotonic() + 150
-            while prompt not in texto:
-                try:
-                    texto = (texto + saida.get(timeout=1))[-3000:]
-                except Empty:
-                    if not processo.isalive() or monotonic() >= prazo:
-                        raise RuntimeError(f"O iniciador parou antes de '{prompt}'. Saída: {texto.replace(senha, '***')}")
-            processo.write(senha + "\r")
-
         for rota, esperado in (
             ("http://127.0.0.1:8080/cardapio", "Surpresa do Cheff"),
-            ("http://127.0.0.1:8081/admin", 'name="password"'),
+            ("http://127.0.0.1:8081/admin", "Abrir-Painel.cmd"),
         ):
-            prazo = monotonic() + 30
+            prazo = monotonic() + 150
             while True:
                 try:
                     with urlopen(rota, timeout=2) as resposta:
@@ -74,6 +59,7 @@ def verificar(pasta, *, demo=False):
                         raise
                     sleep(.2)
         assert database.is_file()
+        verificar_acesso_local(pasta, database)
         if demo:
             with closing(sqlite3.connect(database)) as db:
                 token = db.execute("SELECT token FROM dining_tables WHERE number = 1").fetchone()[0]
@@ -82,10 +68,37 @@ def verificar(pasta, *, demo=False):
             assert normal_db.read_bytes() == original_data
             print("Assistente de configuração e Mesa 1 no catálogo isolado verificados.")
         else:
-            print("Primeira instalação, senha, banco, cardápio e painel verificados.")
+            print("Primeira instalação, banco, cardápio e acesso sem digitação de senha verificados.")
     finally:
         if processo.isalive():
             subprocess.run(["taskkill", "/PID", str(processo.pid), "/T", "/F"], check=False)
+
+
+def verificar_acesso_local(pasta, database):
+    ticket_url = subprocess.check_output(
+        [str(pasta / ".venv/Scripts/python.exe"), "-c",
+         "from pathlib import Path; from sys import argv; from temakeria.local_access import panel_access_url; "
+         "print(panel_access_url(Path(argv[1]), 8081))", str(database)],
+        cwd=pasta, text=True, timeout=15,
+    ).strip()
+    parsed = urlsplit(ticket_url)
+    endpoint = parsed._replace(fragment="").geturl()
+    browser = build_opener(HTTPCookieProcessor(CookieJar()))
+    with browser.open(endpoint, timeout=3) as response:
+        html = response.read().decode("utf-8")
+    csrf = re.search(r'name="csrf" value="([A-Za-z0-9_-]+)"', html).group(1)
+    data = urlencode({"csrf": csrf, "ticket": parsed.fragment}).encode()
+    with browser.open(endpoint, data=data, timeout=3) as response:
+        assert "Painel do cardápio" in response.read().decode("utf-8")
+    second_browser = build_opener(HTTPCookieProcessor(CookieJar()))
+    with second_browser.open(endpoint, timeout=3) as response:
+        csrf = re.search(r'name="csrf" value="([A-Za-z0-9_-]+)"', response.read().decode("utf-8")).group(1)
+    try:
+        second_browser.open(endpoint, data=urlencode({"csrf": csrf, "ticket": parsed.fragment}).encode(), timeout=3)
+    except HTTPError as error:
+        assert error.code == 401
+    else:
+        raise AssertionError("O acesso foi aceito mais de uma vez.")
 
 
 if __name__ == "__main__":

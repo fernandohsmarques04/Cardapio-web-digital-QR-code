@@ -25,8 +25,9 @@ artefato **Temakeria-Windows** na seção **Artifacts**.
 2. No Explorador do Windows, clique com o botão direito no ZIP e escolha **Extrair Tudo**. Abra a pasta extraída e confira se `Iniciar-Temakeria.cmd` e `requirements.txt` aparecem lado a lado. Escolha uma pasta permanente, com permissão de escrita para a conta que operará o painel. Se estiver mudando de computador, encerre o servidor antigo
    e copie a pasta `data/` para a pasta extraída antes de iniciar.
 3. Dê dois cliques em `Iniciar-Temakeria.cmd`. Na primeira execução, o
-   iniciador precisa de acesso à internet para instalar as dependências e pede uma senha de 12 a 128 caracteres para o painel. Se você
-   copiou a pasta `data/`, use a senha que já cadastrou.
+   iniciador precisa de acesso à internet para instalar as dependências. Ele
+   abre o painel local sem pedir que você digite uma senha. Use a conta do
+   Windows responsável pelo cardápio.
 4. O painel abre no navegador. Mantenha a janela do iniciador aberta enquanto
    o cardápio estiver em uso.
 
@@ -43,9 +44,10 @@ py -3 -m venv .venv
 No Linux ou macOS, use `python3 -m venv .venv` e substitua
 `.\.venv\Scripts\python.exe` por `.venv/bin/python` nos demais comandos.
 
-- Painel no PC em <http://127.0.0.1:8081/admin>.
+- No Windows, use `Abrir-Painel.cmd` na mesma pasta com o servidor em execução.
+  O atalho abre o painel local com uma autorização de uso único.
 - Cardápio no PC em <http://127.0.0.1:8080/cardapio>.
-- Para trocar a senha, pare o servidor com Ctrl+C, rode `init-admin` e
+- Na instalação manual, para trocar a senha, pare o servidor com Ctrl+C, rode `init-admin` e
   inicie o servidor novamente. Isso encerra as sessões anteriores.
 
 A primeira inicialização importa o catálogo de exemplo e suas fotos. A **Surpresa do Cheff** vem com o valor inicial de **R$ 150,00** (valor inicial a confirmar com o cliente). Os demais pratos entram como
@@ -88,10 +90,10 @@ só consegue reconhecer esses cadastros antigos pelo nome e pela categoria.
 
 ### Iniciar ao entrar no Windows
 
-Depois de configurar a senha, abra `Ativar-Inicio-Automatico.cmd` na pasta
+Depois do primeiro início, abra `Ativar-Inicio-Automatico.cmd` na pasta
 definitiva do projeto. Na próxima vez que o Igor entrar na mesma conta do
 Windows, o sistema será iniciado em uma janela minimizada. Para abrir o
-painel, acesse <http://127.0.0.1:8081/admin>. Mensagens da inicialização ficam
+painel, execute `Abrir-Painel.cmd`. Mensagens da inicialização ficam
 em `data/inicio-automatico.log`.
 
 Para desligar a inicialização automática, pressione Win+R, digite
@@ -111,8 +113,7 @@ credencial do painel. Guarde uma cópia em outro disco ou numa pasta privada.
    como `data-anterior`, para poder voltar atrás.
 3. Crie uma nova pasta `data/`, copie o arquivo de backup escolhido para
    dentro dela e renomeie a cópia para `temakeria.sqlite3`.
-4. Abra `Iniciar-Temakeria.cmd` e entre com a senha usada quando o backup
-   foi criado.
+4. Abra `Iniciar-Temakeria.cmd` e confira o painel e os dados restaurados.
 
 Ao trocar de computador, você pode restaurar por esse procedimento ou copiar
 a pasta `data/` inteira com o servidor parado. O endereço do QR está no
@@ -214,7 +215,7 @@ da rede usada pelo celular e a fila com o nome da sua térmica. Use a opção
 `0` para testar sem selecionar uma impressora nova. A conexão pode ser
 USB ou de rede, desde que a fila apareça no Windows com o driver instalado.
 
-Abra **Testar-Pedidos.cmd**, crie uma senha de teste e entre no painel.
+Abra **Testar-Pedidos.cmd**. O iniciador abre o painel automaticamente.
 A **Mesa 1** e o **Temaki de demonstração** já estarão ativos. Abra
 **Pedidos de mesa → Configurar mesas e QR**, escaneie o QR com o celular
 no mesmo Wi-Fi e envie um pedido. O teste usa `data/teste-pedidos.sqlite3`.

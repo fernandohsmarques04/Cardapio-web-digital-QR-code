@@ -8,7 +8,7 @@ from .db import close_db, delivery_options, get_db
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def create_app(database, *, admin_key=None, menu_url=None, order_key=None):
+def create_app(database, *, admin_key=None, menu_url=None, order_key=None, local_access=False):
     app = Flask(__name__)
     app.config.update(DATABASE=database, DATABASE_READONLY=admin_key is None, MENU_URL=menu_url)
     app.teardown_appcontext(close_db)
@@ -37,6 +37,7 @@ def create_app(database, *, admin_key=None, menu_url=None, order_key=None):
 
         app.config.update(
             SECRET_KEY=admin_key,
+            LOCAL_ADMIN_ACCESS=local_access,
             TRUSTED_HOSTS=["127.0.0.1", "localhost"],
             SESSION_COOKIE_NAME="temakeria_admin",
             SESSION_COOKIE_SAMESITE="Strict",

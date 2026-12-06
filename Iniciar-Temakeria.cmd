@@ -24,7 +24,7 @@ if errorlevel 1 goto falha
 if /i "%~1"=="--configurar-pedidos" goto configurar_pedidos
 if /i "%~1"=="--teste-pedidos" goto testar_pedidos
 if /i "%~1"=="--recuperar-catalogo" goto recuperar_catalogo
-".venv\Scripts\python.exe" -m temakeria serve --setup-admin --open-panel
+".venv\Scripts\python.exe" -m temakeria serve --setup-admin --local-access --open-panel
 if errorlevel 1 goto falha
 popd
 exit /b 0
@@ -37,7 +37,7 @@ pause
 exit /b 0
 
 :testar_pedidos
-".venv\Scripts\python.exe" -m temakeria serve --demo-orders --setup-admin --open-panel
+".venv\Scripts\python.exe" -m temakeria serve --demo-orders --setup-admin --local-access --open-panel
 if errorlevel 1 goto falha
 popd
 exit /b 0
@@ -54,7 +54,7 @@ if not exist "data" mkdir "data"
 if not exist "data\" goto falha_log
 >> "data\inicio-automatico.log" echo [%date% %time%] Iniciando Temakeria.
 if errorlevel 1 goto falha_log
-".venv\Scripts\python.exe" -u -m temakeria serve >> "data\inicio-automatico.log" 2>&1
+".venv\Scripts\python.exe" -u -m temakeria serve --local-access >> "data\inicio-automatico.log" 2>&1
 set "TEMAKERIA_EXIT=%errorlevel%"
 >> "data\inicio-automatico.log" echo [%date% %time%] Processo encerrado com codigo %TEMAKERIA_EXIT%.
 popd

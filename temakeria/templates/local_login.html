@@ -1,0 +1,20 @@
+{% extends "admin_base.html" %}
+{% block title %}Abrir painel | Temakeria{% endblock %}
+{% block extra_head %}
+{{ super() }}
+{% if use_ticket %}<script defer src="{{ url_for('static', filename='local-login.js') }}"></script>{% endif %}
+{% endblock %}
+{% block panel %}
+<div class="panel">
+  <h1>Abrir painel</h1>
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+  <p>Com o sistema ligado, abra <strong>Abrir-Painel.cmd</strong> na pasta da instalação.</p>
+  {% if use_ticket %}
+  <form id="local-access" method="post" hidden>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="ticket">
+  </form>
+  <noscript>Ative o JavaScript para concluir o acesso pelo iniciador.</noscript>
+  {% endif %}
+</div>
+{% endblock %}

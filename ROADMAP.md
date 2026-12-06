@@ -28,3 +28,7 @@ o papel com a impressora e o QR com a rede do salão.
 Na entrega Windows, o assistente deve selecionar o endereço da rede e
 a fila instalada sem edição manual. O iniciador de demonstração deve
 oferecer uma mesa e um produto fictícios em um banco separado.
+
+O iniciador do Windows deve abrir o painel sem digitação de senha. O acesso
+local exige uma autorização de uso único e mantém as sessões e a proteção
+dos formulários administrativos.

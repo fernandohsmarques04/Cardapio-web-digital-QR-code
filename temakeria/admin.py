@@ -17,6 +17,7 @@ from werkzeug.security import check_password_hash
 
 from . import product_photo
 from .db import delivery_options, get_db
+from .local_access import consume_ticket
 
 admin = Blueprint("admin", __name__, url_prefix="/admin")
 PRICE_PATTERN = re.compile(r"([0-9]{1,7})(?:[,.]([0-9]{1,2}))?")
@@ -55,6 +56,10 @@ def login_required(view):
 def login():
     if session.get("authenticated"):
         return redirect(url_for("admin.dashboard"))
+    if current_app.config["LOCAL_ADMIN_ACCESS"]:
+        if request.method == "POST":
+            abort(405)
+        return render_template("local_login.html")
     if request.method == "POST":
         credentials = get_db().execute("SELECT password_hash FROM administrator WHERE id = 1").fetchone()
         password = request.form.get("password", "")
@@ -64,6 +69,19 @@ def login():
             return redirect(url_for("admin.dashboard"), code=303)
         return render_template("login.html", error="Senha incorreta."), 401
     return render_template("login.html")
+
+
+@admin.route("/acesso-local", methods=["GET", "POST"])
+def local_login():
+    if not current_app.config["LOCAL_ADMIN_ACCESS"]:
+        abort(404)
+    if request.method == "GET":
+        return render_template("local_login.html", use_ticket=True)
+    if not consume_ticket(get_db(), request.form.get("ticket", "")):
+        return render_template("local_login.html", error="O acesso venceu ou já foi usado."), 401
+    session.clear()
+    session["authenticated"] = True
+    return redirect(url_for("admin.dashboard"), code=303)
 
 
 @admin.post("/sair")

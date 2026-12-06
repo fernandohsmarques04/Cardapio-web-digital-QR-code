@@ -21,6 +21,7 @@ from werkzeug.security import generate_password_hash
 from . import ROOT, create_app
 from .configurar_pedidos import configure, detect_windows_devices, prepare_demo
 from .db import backup_database, connect, initialize
+from .local_access import ensure_local_administrator, panel_access_url
 from .printing import print_loop, recover_interrupted_prints
 from .recuperar_catalogo import check_destination, recover_catalog, select_source
 
@@ -73,6 +74,8 @@ def configure_password(database, parser, *, replace):
                 ON CONFLICT(id) {conflict}""",
             (generate_password_hash(password), secrets.token_hex(32)),
         )
+        if replace:
+            db.execute("DELETE FROM local_admin_tickets")
     if result.rowcount:
         print("Senha do painel configurada.")
 
@@ -92,12 +95,15 @@ def main():
     recover.add_argument("--origem", type=Path, help="Arquivo SQLite anterior ou backup")
     backup = commands.add_parser("backup", help="Salva uma cópia do catálogo e das fotos")
     backup.add_argument("--destino", type=Path, default=ROOT / "backups")
+    open_panel = commands.add_parser("abrir-painel", help="Abre o painel local no navegador")
+    open_panel.add_argument("--demo-orders", action="store_true", help="Abre o painel de demonstração")
     serve = commands.add_parser("serve", help="Inicia o cardápio e o painel")
     serve.add_argument("--public-host", default="0.0.0.0")
     serve.add_argument("--public-port", type=int, default=8080)
     serve.add_argument("--admin-port", type=int, default=8081)
     serve.add_argument("--menu-url", type=menu_address, default=os.environ.get("TEMAKERIA_MENU_URL"))
     serve.add_argument("--setup-admin", action="store_true", help="Pede uma senha na primeira execução")
+    serve.add_argument("--local-access", action="store_true", help="Usa o acesso do iniciador em loopback")
     serve.add_argument("--open-panel", action="store_true", help="Abre o painel no navegador padrão")
     serve.add_argument("--demo-orders", action="store_true", help="Usa um catálogo isolado de demonstração")
     args = parser.parse_args()
@@ -131,6 +137,18 @@ def main():
         print(f"Backup criado em {snapshot.resolve()}")
         return
 
+    if args.command == "abrir-painel":
+        database = args.database.with_name("teste-pedidos.sqlite3") if args.demo_orders else args.database
+        if not database.is_file():
+            parser.error("inicie a Temakeria antes de abrir o painel")
+        try:
+            url = panel_access_url(database, 8081)
+        except (OSError, sqlite3.Error):
+            parser.error("inicie a Temakeria com o iniciador desta versão antes de abrir o painel")
+        if not webbrowser.open(url):
+            parser.error("não foi possível abrir o navegador padrão")
+        return
+
     demo = args.command == "serve" and args.demo_orders
     if demo:
         args.database = args.database.with_name("teste-pedidos.sqlite3")
@@ -156,7 +174,10 @@ def main():
 
     credentials = admin_credentials(args.database)
     if credentials is None and args.setup_admin:
-        configure_password(args.database, parser, replace=False)
+        if args.local_access:
+            ensure_local_administrator(args.database)
+        else:
+            configure_password(args.database, parser, replace=False)
         credentials = admin_credentials(args.database)
     if credentials is None:
         parser.error("abra Iniciar-Temakeria.cmd ou configure a senha com python -m temakeria init-admin")
@@ -167,7 +188,8 @@ def main():
         max_request_body_size=64 * 1024,
     )
     admin = create_server(
-        create_app(args.database, admin_key=credentials["session_key"], menu_url=args.menu_url),
+        create_app(args.database, admin_key=credentials["session_key"], menu_url=args.menu_url,
+                   local_access=args.local_access),
         host="127.0.0.1", port=args.admin_port, max_request_body_size=9 * 1024 * 1024,
     )
     browser_host = "127.0.0.1" if args.public_host == "0.0.0.0" else args.public_host
@@ -185,7 +207,8 @@ def main():
     Thread(target=admin.run, daemon=True).start()
     try:
         if args.open_panel:
-            Thread(target=webbrowser.open, args=(panel_url,), daemon=True).start()
+            browser_url = panel_access_url(args.database, args.admin_port) if args.local_access else panel_url
+            Thread(target=webbrowser.open, args=(browser_url,), daemon=True).start()
         public.run()
     finally:
         printing_stopped.set()
