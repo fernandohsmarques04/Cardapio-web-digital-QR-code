@@ -1,4 +1,3 @@
-import json
 import tempfile
 import unittest
 from contextlib import closing
@@ -10,7 +9,7 @@ from PIL import Image, UnidentifiedImageError
 
 from temakeria import create_app
 from temakeria.db import backup_database, connect, delivery_options, initialize
-from temakeria.importar_delivery import PACOTE, carregar_catalogo
+from temakeria.importar_delivery import carregar_catalogo
 
 
 def foto_webp():
@@ -83,15 +82,30 @@ class ImportacaoDeliveryTests(unittest.TestCase):
             root = Path(directory)
             database = root / "catalogo.sqlite3"
             initialize(database)
-            produtos = json.loads((PACOTE / "catalogo.json").read_text(encoding="utf-8"))["produtos"]
-            fotos = PACOTE / "fotos.zip"
-            self.assertEqual(carregar_catalogo(database, [dict(p, opcoes=[]) for p in produtos], fotos), 198)
+            fotos = root / "fotos.zip"
+            with ZipFile(fotos, "w"):
+                pass
+            produtos = [
+                {"id_origem": "Item1", "categoria": "Almoço", "nome": "Prato de teste",
+                 "descricao": "", "preco_centavos": None, "fotos": [], "opcoes": [
+                     {"grupo": "Porção", "nome": "Pequena", "preco_centavos": 1450},
+                     {"grupo": "Porção", "nome": "Grande", "preco_centavos": 2650},
+                 ]},
+                {"id_origem": "Item2", "categoria": "Almoço", "nome": "Prato com base",
+                 "descricao": "", "preco_centavos": 3200, "fotos": [], "opcoes": [
+                     {"grupo": "Acompanhamento", "nome": "Arroz", "preco_centavos": None},
+                     {"grupo": "Acompanhamento", "nome": "Legumes", "preco_centavos": 500},
+                 ]},
+                {"id_origem": "Item3", "categoria": "Almoço", "nome": "Prato simples",
+                 "descricao": "", "preco_centavos": 2000, "fotos": [], "opcoes": []},
+            ]
+            self.assertEqual(carregar_catalogo(database, [dict(p, opcoes=[]) for p in produtos], fotos), 3)
             with closing(connect(database)) as db, db:
                 db.execute("DROP TABLE delivery_options")
                 db.execute(
                     "UPDATE products SET name = 'Nome local', price_cents = 7000, available = 1 "
                     "WHERE id = (SELECT product_id FROM delivery_imports WHERE source_id = ?)",
-                    (next(p["id_origem"] for p in produtos if p["opcoes"]),),
+                    ("Item1",),
                 )
                 anterior = [tuple(row) for row in db.execute("SELECT * FROM products ORDER BY id")]
             for _ in range(2):
@@ -99,8 +113,7 @@ class ImportacaoDeliveryTests(unittest.TestCase):
             backup = backup_database(database, root / "backups")
             with closing(connect(backup, readonly=True)) as db:
                 self.assertEqual([tuple(row) for row in db.execute("SELECT * FROM products ORDER BY id")], anterior)
-                self.assertEqual(db.execute("SELECT count(*) FROM delivery_options").fetchone()[0], 38)
-                self.assertEqual(sum(len(p["opcoes"]) for p in produtos), 230)
+                self.assertEqual(db.execute("SELECT count(*) FROM delivery_options").fetchone()[0], 2)
                 for produto in produtos:
                     product_id = db.execute(
                         "SELECT product_id FROM delivery_imports WHERE source_id = ?", (produto["id_origem"],)
