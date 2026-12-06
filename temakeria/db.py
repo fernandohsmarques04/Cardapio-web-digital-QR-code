@@ -52,6 +52,13 @@ ORDER_SCHEMA = (
     """CREATE TABLE IF NOT EXISTS order_products (
         product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE
     )""",
+    """CREATE TABLE IF NOT EXISTS order_option_rules (
+        product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+        group_name TEXT NOT NULL,
+        minimum INTEGER NOT NULL CHECK (minimum >= 0),
+        maximum INTEGER NOT NULL CHECK (maximum >= minimum),
+        PRIMARY KEY (product_id, group_name)
+    )""",
     """CREATE TABLE IF NOT EXISTS table_orders (
         id INTEGER PRIMARY KEY,
         table_id INTEGER NOT NULL REFERENCES dining_tables(id),

@@ -60,6 +60,13 @@ def recover_catalog(source, destination, root, *, confirm=input):
         if confirm("Copiar este catálogo para a nova pasta? [S/N] ").strip().casefold() != "s":
             return False
         check_destination(destination)
+        with closing(connect(snapshot)) as db, db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'table_orders'").fetchone():
+                changed = db.execute(
+                    "UPDATE table_orders SET print_state = 'review' WHERE print_state IN ('pending', 'sending')"
+                ).rowcount
+                if changed:
+                    print(f"{changed} comandas aguardam conferência no painel antes de imprimir.")
         if os.name == "nt":
             snapshot.rename(destination)  # No Windows, rename falha se o destino já existir.
         else:

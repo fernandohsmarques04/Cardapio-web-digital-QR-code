@@ -62,6 +62,18 @@ if (checkout) {
         message.textContent = "O pedido comporta até 30 linhas.";
         return;
       }
+      const choiceError = form.querySelector(".choice-error");
+      choiceError.hidden = true;
+      for (const group of form.querySelectorAll("fieldset[data-minimum]")) {
+        const selected = group.querySelectorAll("input:checked").length;
+        const {minimum, maximum} = group.dataset;
+        if (selected < Number(minimum) || selected > Number(maximum)) {
+          choiceError.textContent = `${group.querySelector("legend").textContent} Selecione de ${minimum} a ${maximum} opções.`;
+          choiceError.hidden = false;
+          group.querySelector("input").focus();
+          return;
+        }
+      }
       const choices = [...form.querySelectorAll('input[name="choice"]:checked, select[name="choice"] option:checked')];
       const price = Number(form.dataset.price) + choices.reduce((sum, option) => sum + Number(option.dataset.cents), 0);
       basket.push({

@@ -43,6 +43,19 @@
     {% if options and not options.replaces_base %}
     <small>Ao aceitar pedidos, confirme que as opções sem preço informado estão incluídas no preço-base.</small>
     {% endif %}
+    {% if groups %}
+    <fieldset>
+      <legend>Limites de escolha para pedidos da mesa</legend>
+      <p>Confirme os limites de cada grupo. Por exemplo, mínimo 1 e máximo 1 exige exatamente uma opção.</p>
+      {% for group in groups %}
+      <fieldset>
+        <legend>{{ group.name }}</legend>
+        <label>Mínimo <input type="number" min="0" max="{{ group.count }}" name="group_min_{{ loop.index0 }}" value="{{ group.minimum }}"></label>
+        <label>Máximo <input type="number" min="0" max="{{ group.count }}" name="group_max_{{ loop.index0 }}" value="{{ group.maximum }}"></label>
+      </fieldset>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
     <div><button class="button" type="submit">Salvar produto</button></div>
   </form>
 </div>

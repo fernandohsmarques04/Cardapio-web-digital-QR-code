@@ -32,3 +32,9 @@ oferecer uma mesa e um produto fictícios em um banco separado.
 O iniciador do Windows deve abrir o painel sem digitação de senha. O acesso
 local exige uma autorização de uso único e mantém as sessões e a proteção
 dos formulários administrativos.
+
+Na operação da cozinha, toda pendência deve ficar acessível mesmo quando
+o histórico crescer. Comandas pendentes recuperadas de outro banco
+devem ficar disponíveis para conferência antes de serem reenviadas.
+O painel e o pedido devem aplicar os limites de escolha confirmados para
+cada grupo do catálogo.

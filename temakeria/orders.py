@@ -1,5 +1,6 @@
 """Fluxo do cliente e gravação transacional das comandas."""
 
+from collections import Counter
 import hmac
 import json
 import re
@@ -17,6 +18,9 @@ KEY_PATTERN = re.compile(r"[A-Za-z0-9_-]{32}")
 
 def order_products(db, *, include_disabled=False):
     options = delivery_options(db, approved_only=False)
+    limits = {}
+    for rule in db.execute("SELECT product_id, group_name, minimum, maximum FROM order_option_rules"):
+        limits.setdefault(rule["product_id"], {})[rule["group_name"]] = (rule["minimum"], rule["maximum"])
     result = {}
     for row in db.execute(
         """SELECT p.id, p.name, p.price_cents, p.price_from, c.name AS category
@@ -44,7 +48,13 @@ def order_products(db, *, include_disabled=False):
             continue
         if variants and not items:
             continue
-        result[row["id"]] = dict(row, choices=items, variants=variants)
+        rules = limits.get(row["id"], {}) if not variants else {}
+        if not variants:
+            counts = Counter(item["grupo"] for item in items)
+            if any(group not in rules or rules[group][1] > count for group, count in counts.items()):
+                continue
+            rules = {group: rules[group] for group in counts}
+        result[row["id"]] = dict(row, choices=items, variants=variants, rules=rules)
     return result
 
 
@@ -95,6 +105,10 @@ def calculate_order(products, lines):
         if any(index not in available for index in indices) or (product["variants"] and len(indices) != 1):
             raise ValueError("Escolha as opções válidas para o produto.")
         selected = [available[index] for index in indices]
+        counts = Counter(option["grupo"] for option in selected)
+        for group, (minimum, maximum) in product["rules"].items():
+            if not minimum <= counts[group] <= maximum:
+                raise ValueError(f"{group} Selecione de {minimum} a {maximum} opções para {product['name']}.")
         cents = 0 if product["variants"] else product["price_cents"]
         cents += sum(option["cents"] for option in selected)
         if cents != displayed_price:

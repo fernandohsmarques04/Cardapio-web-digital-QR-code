@@ -28,16 +28,21 @@
       </label>
       {% else %}
       {% for group in product.choices | groupby("grupo", case_sensitive=true) %}
-      <fieldset>
+      {% set minimum, maximum = product.rules[group.grouper] %}
+      {% if maximum %}
+      <fieldset data-minimum="{{ minimum }}" data-maximum="{{ maximum }}">
         <legend>{{ group.grouper }}</legend>
+        <small>{% if minimum == maximum %}Escolha {{ minimum }}{% else %}Escolha de {{ minimum }} a {{ maximum }}{% endif %}.</small>
         {% for option in group.list %}
         <label><input name="choice" type="checkbox" value="{{ option.index }}" data-cents="{{ option.cents }}">{{ option.nome }}{% if option.cents %} · + {{ option.cents | brl }}{% endif %}</label>
         {% endfor %}
       </fieldset>
+      {% endif %}
       {% endfor %}
       {% endif %}
       <label>Quantidade <input name="quantity" type="number" min="1" max="30" value="1" required></label>
       <button class="button" type="submit">Adicionar ao pedido</button>
+      <p class="choice-error" role="status" hidden></p>
     </form>
     {% endfor %}
   </div>

@@ -18,6 +18,7 @@
   <label class="check"><input id="auto-update-orders" type="checkbox" checked> Atualizar lista a cada 10 segundos</label>
 </div>
 <div id="order-list">
+  <h2>Comandas pendentes e enviadas</h2>
   {% set states = {"pending": "Aguardando impressão", "sending": "Enviando à impressora", "sent": "Enviado à fila do Windows", "review": "Impressão precisa de conferência"} %}
   {% for order in orders %}
   <article class="panel">

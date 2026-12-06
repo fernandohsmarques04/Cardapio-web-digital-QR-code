@@ -149,3 +149,15 @@ O assistente preserva o catálogo e a credencial do banco recuperado.
 A suíte Linux executou 44 casos, com 40 aprovações e quatro casos
 exclusivos de Windows ignorados. A CI verifica o primeiro início sem
 digitação de senha e recusa a repetição do acesso.
+
+## Conferência dos pedidos e limites de escolha
+
+A recuperação agora coloca comandas pendentes e em envio na conferência
+manual. O painel mostra todas as pendências antes das últimas 100
+comandas já enviadas. Produtos com preço-base e opções só entram no
+pedido depois de configurar os limites por grupo no painel.
+
+A suíte Linux executou 47 casos, com 43 aprovações e quatro casos exclusivos
+de Windows ignorados. A regressão cobre recuperação após impressão,
+visibilidade de uma pendência antiga e validação dos limites de escolha.
+A conferência final em papel exige a térmica do salão.

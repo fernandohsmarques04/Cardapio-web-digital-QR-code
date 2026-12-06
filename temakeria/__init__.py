@@ -43,7 +43,7 @@ def create_app(database, *, admin_key=None, menu_url=None, order_key=None, local
             SESSION_COOKIE_SAMESITE="Strict",
             MAX_CONTENT_LENGTH=9 * 1024 * 1024,
             MAX_FORM_MEMORY_SIZE=128 * 1024,
-            MAX_FORM_PARTS=20,
+            MAX_FORM_PARTS=40,
         )
         app.register_blueprint(admin)
         app.add_url_rule("/", endpoint="start", view_func=lambda: redirect(url_for("admin.dashboard")))

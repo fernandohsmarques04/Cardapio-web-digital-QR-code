@@ -108,12 +108,9 @@ Abra `Fazer-Backup.cmd` para criar uma cópia datada do SQLite na pasta
 inclui categorias, produtos, fotos enviadas, preços, disponibilidade e a
 credencial do painel. Guarde uma cópia em outro disco ou numa pasta privada.
 
-1. Para restaurar, pare o sistema com Ctrl+C na janela **Temakeria do Igor**.
-2. Mova a pasta `data/` atual para dentro de `backups/` e dê a ela um nome
-   como `data-anterior`, para poder voltar atrás.
-3. Crie uma nova pasta `data/`, copie o arquivo de backup escolhido para
-   dentro dela e renomeie a cópia para `temakeria.sqlite3`.
-4. Abra `Iniciar-Temakeria.cmd` e confira o painel e os dados restaurados.
+Para restaurar, pare o sistema, extraia o mesmo pacote em uma pasta nova
+e use **Recuperar-Catalogo.cmd** com o backup escolhido. Abra
+**Iniciar-Temakeria.cmd** na pasta recuperada e confira os dados no painel.
 
 Ao trocar de computador, você pode restaurar por esse procedimento ou copiar
 a pasta `data/` inteira com o servidor parado. O endereço do QR está no
@@ -233,7 +230,11 @@ disponibilidade depois da liberação.
    pedidos da mesa para este produto** nos itens que podem ser vendidos. Para
    itens com preço-base, aprove as opções sem preço informado apenas se elas
    estiverem incluídas. O pedido aceita uma variante para itens com preço por
-   tamanho ou quantidade e vários adicionais quando existe preço-base.
+   tamanho ou quantidade. Para itens com preço-base e opções, defina o
+   mínimo e o máximo por grupo em **Limites de escolha para pedidos da mesa**.
+   Use 1 e 1 quando o responsável confirmar que a escolha é obrigatória e única.
+   Itens com grupos sem regras continuam no catálogo conforme a disponibilidade,
+   mas só entram no pedido pelo QR depois de configurar os limites.
 2. Configure em `endereco-cardapio.txt` o endereço acessível pelo celular na
    rede do restaurante e reinicie o sistema. Em **Pedidos de mesa → Configurar
    mesas e QR**, cadastre as mesas e imprima o código correspondente a cada uma.
@@ -252,7 +253,9 @@ conferência, verifique o papel e a fila do Windows antes de clicar em
 **Reimprimir**, para evitar duas vias. Sem impressora configurada, os pedidos
 continuam disponíveis no painel e aguardam impressão.
 
-Os pedidos, vínculos das mesas e estados de impressão fazem parte do backup.
+O painel mantém todas as comandas aguardando impressão ou conferência à vista,
+além das 100 mais recentes já enviadas. Os pedidos, vínculos das mesas e
+estados de impressão fazem parte do backup.
 Se a configuração for movida para outro PC, confira o endereço do QR e o
 nome da impressora na nova máquina. Use os QR de pedido no Wi-Fi do salão.
 
@@ -267,6 +270,8 @@ catálogo esperado, depois abra **Iniciar-Temakeria.cmd** na pasta nova.
 
 A recuperação usa uma cópia verificada do SQLite. Ela mantém a senha,
 preços, fotos, aprovações e os pedidos que constarem no arquivo escolhido.
-Quando o arquivo vem de `data/` ou `backups/`, o assistente também tenta
-levar o endereço do QR e o nome da impressora. Se o arquivo escolhido
+Ao recuperar com **Recuperar-Catalogo.cmd**, as comandas pendentes ou em
+envio passam para conferência. Confira se já saíram na instalação anterior
+antes de usar **Reimprimir**. Quando o arquivo vem de `data/` ou `backups/`,
+o assistente também tenta levar o endereço do QR e o nome da impressora. Se o arquivo escolhido
 contiver só o catálogo de exemplo, cancele e procure a pasta anterior.

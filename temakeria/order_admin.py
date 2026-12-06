@@ -23,7 +23,10 @@ def orders_dashboard():
         for row in db.execute(
             """SELECT o.*, t.number AS table_number
                FROM table_orders o JOIN dining_tables t ON t.id = o.table_id
-               ORDER BY o.id DESC LIMIT 100"""
+               WHERE o.print_state <> 'sent' OR o.id IN (
+                   SELECT id FROM table_orders WHERE print_state = 'sent' ORDER BY id DESC LIMIT 100
+               )
+               ORDER BY o.print_state = 'sent', o.id DESC"""
         )
     ]
     return render_template("orders_admin.html", orders=orders, printer=configured_printer())

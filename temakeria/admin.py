@@ -5,6 +5,7 @@ import re
 import secrets
 import sqlite3
 import unicodedata
+from collections import Counter
 from functools import wraps
 
 import qrcode
@@ -214,6 +215,40 @@ def read_photo(upload):
         raise ValueError("Envie uma foto válida em JPEG, PNG ou WebP.") from error
 
 
+def edit_option_groups(db, product_id, options):
+    if not options or options["replaces_base"]:
+        return []
+    existing = {
+        row["group_name"]: (row["minimum"], row["maximum"])
+        for row in db.execute(
+            "SELECT group_name, minimum, maximum FROM order_option_rules WHERE product_id = ?", (product_id,)
+        )
+    }
+    counts = Counter(item["grupo"] for item in options["items"])
+    return [
+        {"name": name, "count": count, "minimum": existing.get(name, ("", ""))[0],
+         "maximum": existing.get(name, ("", ""))[1]}
+        for name, count in counts.items()
+    ]
+
+
+def submitted_group_rules(groups, form, *, orderable):
+    for index, group in enumerate(groups):
+        group["minimum"] = form.get(f"group_min_{index}", "").strip()
+        group["maximum"] = form.get(f"group_max_{index}", "").strip()
+    valid_rules = []
+    for group in groups:
+        minimum, maximum = group["minimum"], group["maximum"]
+        if not orderable and not minimum and not maximum:
+            continue
+        if not all(len(value) <= 4 and value.isascii() and value.isdecimal() for value in (minimum, maximum)):
+            raise ValueError(f"Informe o mínimo e o máximo de escolhas em “{group['name']}”.")
+        if not 0 <= int(minimum) <= int(maximum) <= group["count"]:
+            raise ValueError(f"Confira os limites de escolhas em “{group['name']}”.")
+        valid_rules.append((group["name"], int(minimum), int(maximum)))
+    return valid_rules
+
+
 @admin.route("/produtos/novo", methods=["GET", "POST"])
 @admin.route("/produtos/<int:product_id>", methods=["GET", "POST"])
 @login_required
@@ -238,6 +273,7 @@ def edit_product(product_id=None):
             product["price"] = f"{whole},{fraction:02d}"
 
     options = delivery_options(db, product_id=product_id).get(product_id) if product_id is not None else None
+    groups = edit_option_groups(db, product_id, options)
     product["orderable"] = product_id is not None and db.execute(
         "SELECT 1 FROM order_products WHERE product_id = ?", (product_id,)
     ).fetchone() is not None
@@ -257,6 +293,7 @@ def edit_product(product_id=None):
             available="available" in form,
         )
         try:
+            rules = submitted_group_rules(groups, form, orderable=product["orderable"])
             if category_id is None:
                 raise ValueError("Selecione uma categoria existente.")
             if not 1 <= len(product["name"]) <= 120 or len(product["description"]) > 1000:
@@ -301,6 +338,12 @@ def edit_product(product_id=None):
                         )
                     if new_photo is not None or "remove_photo" in form:
                         db.execute("UPDATE products SET asset = NULL, photo = ? WHERE id = ?", (new_photo, product_id))
+                if groups:
+                    db.execute("DELETE FROM order_option_rules WHERE product_id = ?", (product_id_saved,))
+                    db.executemany(
+                        "INSERT INTO order_option_rules VALUES (?, ?, ?, ?)",
+                        [(product_id_saved, *rule) for rule in rules],
+                    )
                 if product["orderable"]:
                     db.execute("INSERT OR IGNORE INTO order_products VALUES (?)", (product_id_saved,))
                 else:
@@ -308,7 +351,7 @@ def edit_product(product_id=None):
             flash("Produto salvo.")
             return redirect(url_for("admin.dashboard"), code=303)
     return render_template(
-        "product.html", product=product, product_id=product_id, categories=categories, options=options, error=error
+        "product.html", product=product, product_id=product_id, categories=categories, options=options, groups=groups, error=error
     ), 400 if error else 200
 
 
