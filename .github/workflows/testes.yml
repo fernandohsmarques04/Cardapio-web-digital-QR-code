@@ -79,3 +79,10 @@ jobs:
         run: .\.venv\Scripts\python.exe -m temakeria.importar_delivery
       - name: Verificar assistente e teste de pedidos
         run: python scripts/testar_primeiro_inicio.py "pacote extraido/Temakeria" --pedidos
+      - name: Verificar recuperação do catálogo da instalação de teste
+        working-directory: pacote extraido/Temakeria
+        shell: pwsh
+        run: |
+          'S' | .\.venv\Scripts\python.exe -m temakeria --database data/recuperado-ci.sqlite3 recuperar-catalogo --origem data/temakeria.sqlite3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\.venv\Scripts\python.exe -c "import sqlite3; db=sqlite3.connect('data/recuperado-ci.sqlite3'); assert db.execute('SELECT count(*) FROM delivery_imports').fetchone()[0] == 198"

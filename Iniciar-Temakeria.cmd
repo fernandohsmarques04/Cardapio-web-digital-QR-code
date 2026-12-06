@@ -23,6 +23,7 @@ if errorlevel 1 goto falha
 :iniciar
 if /i "%~1"=="--configurar-pedidos" goto configurar_pedidos
 if /i "%~1"=="--teste-pedidos" goto testar_pedidos
+if /i "%~1"=="--recuperar-catalogo" goto recuperar_catalogo
 ".venv\Scripts\python.exe" -m temakeria serve --setup-admin --open-panel
 if errorlevel 1 goto falha
 popd
@@ -39,6 +40,13 @@ exit /b 0
 ".venv\Scripts\python.exe" -m temakeria serve --demo-orders --setup-admin --open-panel
 if errorlevel 1 goto falha
 popd
+exit /b 0
+
+:recuperar_catalogo
+".venv\Scripts\python.exe" -m temakeria recuperar-catalogo
+if errorlevel 1 goto falha
+popd
+pause
 exit /b 0
 
 :automatico

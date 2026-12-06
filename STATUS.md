@@ -134,3 +134,9 @@ iniciadores no ZIP extraído e compara o banco normal durante o ensaio.
 A liberação em lote fica em **Pedidos de mesa** e considera os mesmos
 critérios de preço e visibilidade do pedido. A suíte local executou
 41 casos, com 37 aprovações e quatro casos exclusivos de Windows ignorados.
+
+O recuperador copia um banco escolhido pelo operador para uma instalação
+sem catálogo. A suíte Linux executou 42 casos, com 38 aprovações e quatro
+casos exclusivos de Windows ignorados. O teste de recuperação confere
+catálogo, credencial, configurações e bloqueio de sobrescrita. A CI
+exercita o comando de recuperação a partir do ZIP extraído.

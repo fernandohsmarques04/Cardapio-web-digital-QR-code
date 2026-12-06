@@ -22,6 +22,7 @@ from . import ROOT, create_app
 from .configurar_pedidos import configure, detect_windows_devices, prepare_demo
 from .db import backup_database, connect, initialize
 from .printing import print_loop, recover_interrupted_prints
+from .recuperar_catalogo import check_destination, recover_catalog, select_source
 
 
 def is_menu_host(host):
@@ -87,6 +88,8 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init-admin", help="Define ou troca a senha do painel")
     commands.add_parser("configurar-pedidos", help="Configura o QR e a impressora no Windows")
+    recover = commands.add_parser("recuperar-catalogo", help="Copia um catálogo anterior para uma pasta nova")
+    recover.add_argument("--origem", type=Path, help="Arquivo SQLite anterior ou backup")
     backup = commands.add_parser("backup", help="Salva uma cópia do catálogo e das fotos")
     backup.add_argument("--destino", type=Path, default=ROOT / "backups")
     serve = commands.add_parser("serve", help="Inicia o cardápio e o painel")
@@ -106,6 +109,16 @@ def main():
             configure(ROOT, *detect_windows_devices())
         except (OSError, UnicodeError, subprocess.SubprocessError, json.JSONDecodeError, EOFError) as error:
             parser.exit(1, f"Não foi possível configurar os pedidos: {error}\n")
+        return
+
+    if args.command == "recuperar-catalogo":
+        try:
+            check_destination(args.database)
+            source = args.origem or select_source()
+            if source is not None:
+                recover_catalog(source, args.database, ROOT)
+        except (OSError, ValueError, sqlite3.Error, EOFError) as error:
+            parser.exit(1, f"Não foi possível recuperar o catálogo: {error}\n")
         return
 
     if args.command == "backup":

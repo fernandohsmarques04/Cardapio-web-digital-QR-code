@@ -254,3 +254,18 @@ continuam disponíveis no painel e aguardam impressão.
 Os pedidos, vínculos das mesas e estados de impressão fazem parte do backup.
 Se a configuração for movida para outro PC, confira o endereço do QR e o
 nome da impressora na nova máquina. Use os QR de pedido no Wi-Fi do salão.
+
+### Recuperar o catálogo de uma pasta anterior
+
+Se a instalação nova só mostrar os pratos de exemplo, feche os servidores
+e extraia o ZIP em outra pasta. Antes de abrir o cardápio nessa pasta,
+execute **Recuperar-Catalogo.cmd**. Selecione o arquivo
+`data/temakeria.sqlite3` da pasta anterior ou uma cópia em `backups/`.
+O assistente informa quantos produtos estão no arquivo. Confirme se for o
+catálogo esperado, depois abra **Iniciar-Temakeria.cmd** na pasta nova.
+
+A recuperação usa uma cópia verificada do SQLite. Ela mantém a senha,
+preços, fotos, aprovações e os pedidos que constarem no arquivo escolhido.
+Quando o arquivo vem de `data/` ou `backups/`, o assistente também tenta
+levar o endereço do QR e o nome da impressora. Se o arquivo escolhido
+contiver só o catálogo de exemplo, cancele e procure a pasta anterior.
