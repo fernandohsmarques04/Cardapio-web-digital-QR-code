@@ -6,8 +6,10 @@
   <title>{% block title %}Temakeria do Igor{% endblock %}</title>
   <link rel="icon" href="{{ url_for('asset', filename='logo.webp') }}" type="image/webp">
   <link rel="stylesheet" href="{{ url_for('static', filename='temakeria.css') }}">
+  {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
+  {% block masthead %}
   <header class="topbar">
     <div class="shell topbar-inner">
       <a class="brand" href="{{ url_for('start') }}">
@@ -17,6 +19,7 @@
       {% block header %}{% endblock %}
     </div>
   </header>
+  {% endblock %}
   {% block content %}{% endblock %}
 </body>
 </html>

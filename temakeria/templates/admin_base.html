@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">{% endblock %}
 {% block body_class %}admin{% endblock %}
 {% block header %}
   {% if session.get("authenticated") %}
@@ -10,7 +11,7 @@
 {% endblock %}
 {% block content %}
 <main class="shell admin-main">
-  {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+  {% for kind, message in get_flashed_messages(with_categories=true) %}<p class="notice{% if kind == 'error' %} error{% endif %}" role="status">{{ message }}</p>{% endfor %}
   {% block panel %}{% endblock %}
 </main>
 {% endblock %}

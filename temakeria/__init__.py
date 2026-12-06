@@ -3,14 +3,14 @@ from pathlib import Path
 
 from flask import Flask, abort, redirect, render_template, send_file, send_from_directory, url_for
 
-from .db import close_db, get_db
+from .db import close_db, delivery_options, get_db
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def create_app(database, *, admin_key=None, menu_url=None):
     app = Flask(__name__)
-    app.config.update(DATABASE=database, MENU_URL=menu_url)
+    app.config.update(DATABASE=database, DATABASE_READONLY=admin_key is None, MENU_URL=menu_url)
     app.teardown_appcontext(close_db)
     app.jinja_env.filters["brl"] = format_brl
 
@@ -28,7 +28,7 @@ def create_app(database, *, admin_key=None, menu_url=None):
     def asset(filename):
         if not filename.endswith(".webp"):
             abort(404)
-        return send_from_directory(ROOT / "assets", filename)
+        return send_from_directory(ROOT / "assets", filename, mimetype="image/webp")
 
     if admin_key is not None:
         from .admin import admin
@@ -52,7 +52,10 @@ def create_app(database, *, admin_key=None, menu_url=None):
 
     @app.get("/cardapio")
     def menu():
-        products = get_db().execute(
+        db = get_db()
+        db.execute("BEGIN")
+        options = delivery_options(db)
+        products = db.execute(
             """SELECT p.id, p.name, p.description, p.price_cents, p.price_from,
                       p.asset IS NOT NULL OR p.photo IS NOT NULL AS has_photo,
                       c.id AS category_id, c.name AS category_name
@@ -65,7 +68,7 @@ def create_app(database, *, admin_key=None, menu_url=None):
             category = categories.setdefault(
                 product["category_id"], {"name": product["category_name"], "products": []}
             )
-            category["products"].append(product)
+            category["products"].append(dict(product, options=options.get(product["id"])))
         return render_template("menu.html", categories=categories)
 
     @app.get("/cardapio/fotos/<int:product_id>")
@@ -86,7 +89,7 @@ def product_photo(product_id, *, public):
     if product["photo"] is not None:
         response = send_file(io.BytesIO(product["photo"]), mimetype="image/webp")
     elif product["asset"]:
-        response = send_from_directory(ROOT / "assets", product["asset"], max_age=0)
+        response = send_from_directory(ROOT / "assets", product["asset"], mimetype="image/webp", max_age=0)
     else:
         abort(404)
     response.headers["Cache-Control"] = "no-cache"
