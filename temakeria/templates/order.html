@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Mesa {{ table.number }} | Temakeria{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='orders.css') }}">
+<script defer src="{{ url_for('static', filename='orders.js') }}"></script>
+{% endblock %}
+{% block content %}
+<main class="shell order-page">
+  <h1>Mesa {{ table.number }}</h1>
+  <p><a href="{{ url_for('menu') }}">Ver cardápio completo</a></p>
+  <noscript>Ative o JavaScript no navegador para montar e enviar o pedido.</noscript>
+  {% if products %}
+  <p><a href="#pedido">Revisar pedido</a></p>
+  <div class="order-products">
+    {% for product in products %}
+    <form class="order-product" data-product="{{ product.id }}" data-price="{{ 0 if product.variants else product.price_cents }}">
+      <small>{{ product.category }}</small>
+      <h2>{{ product.name }}</h2>
+      {% if not product.variants %}<strong>{{ product.price_cents | brl }}</strong>{% endif %}
+      {% if product.variants %}
+      <label>Escolha o tamanho
+        <select name="choice" required>
+          <option value="">Selecione</option>
+          {% for option in product.choices %}
+          <option value="{{ option.index }}" data-cents="{{ option.cents }}">{{ option.nome }} · {{ option.cents | brl }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% else %}
+      {% for group in product.choices | groupby("grupo", case_sensitive=true) %}
+      <fieldset>
+        <legend>{{ group.grouper }}</legend>
+        {% for option in group.list %}
+        <label><input name="choice" type="checkbox" value="{{ option.index }}" data-cents="{{ option.cents }}">{{ option.nome }}{% if option.cents %} · + {{ option.cents | brl }}{% endif %}</label>
+        {% endfor %}
+      </fieldset>
+      {% endfor %}
+      {% endif %}
+      <label>Quantidade <input name="quantity" type="number" min="1" max="30" value="1" required></label>
+      <button class="button" type="submit">Adicionar ao pedido</button>
+    </form>
+    {% endfor %}
+  </div>
+  <section id="pedido">
+    <h2>Seu pedido</h2>
+    <ul id="order-items"></ul>
+    <p id="order-total">Total · R$ 0,00</p>
+    <form id="submit-order" data-url="{{ url_for('customer_orders.create_order', token=token) }}" data-csrf="{{ csrf }}" data-key="{{ request_key }}">
+      <label>Observação <textarea name="notes" maxlength="200" rows="2"></textarea></label>
+      <button class="button" type="submit" disabled>Enviar pedido</button>
+    </form>
+    <p id="order-message" role="status"></p>
+  </section>
+  {% else %}
+  <p>Nenhum produto está disponível para pedidos no momento.</p>
+  {% endif %}
+</main>
+{% endblock %}

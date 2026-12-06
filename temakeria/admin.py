@@ -220,9 +220,13 @@ def edit_product(product_id=None):
             product["price"] = f"{whole},{fraction:02d}"
 
     options = delivery_options(db, product_id=product_id).get(product_id) if product_id is not None else None
+    product["orderable"] = product_id is not None and db.execute(
+        "SELECT 1 FROM order_products WHERE product_id = ?", (product_id,)
+    ).fetchone() is not None
     error = None
     if request.method == "POST":
         form = request.form
+        product["orderable"] = "orderable" in form
         if options:
             options["approved"] = "approve_options" in form
         category_id = next((item["id"] for item in categories if str(item["id"]) == form.get("category_id")), None)
@@ -245,6 +249,8 @@ def edit_product(product_id=None):
                 if totals:
                     price_cents = min(totals)
                     product["price_from"] = True
+            if product["orderable"] and options and not options["approved"]:
+                raise ValueError("Aprove as opções antes de habilitar pedidos para este produto.")
             if price_cents is None and product["available"]:
                 raise ValueError("Informe um preço antes de publicar o produto.")
             upload = request.files.get("photo")
@@ -258,12 +264,13 @@ def edit_product(product_id=None):
             )
             with db:
                 if product_id is None:
-                    db.execute(
+                    product_id_saved = db.execute(
                         """INSERT INTO products
                            (category_id, name, description, price_cents, price_from, available, photo)
                            VALUES (?, ?, ?, ?, ?, ?, ?)""", (*values, new_photo),
-                    )
+                    ).lastrowid
                 else:
+                    product_id_saved = product_id
                     db.execute(
                         """UPDATE products SET category_id = ?, name = ?, description = ?,
                            price_cents = ?, price_from = ?, available = ? WHERE id = ?""",
@@ -276,6 +283,10 @@ def edit_product(product_id=None):
                         )
                     if new_photo is not None or "remove_photo" in form:
                         db.execute("UPDATE products SET asset = NULL, photo = ? WHERE id = ?", (new_photo, product_id))
+                if product["orderable"]:
+                    db.execute("INSERT OR IGNORE INTO order_products VALUES (?)", (product_id_saved,))
+                else:
+                    db.execute("DELETE FROM order_products WHERE product_id = ?", (product_id_saved,))
             flash("Produto salvo.")
             return redirect(url_for("admin.dashboard"), code=303)
     return render_template(

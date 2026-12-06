@@ -1,0 +1,38 @@
+{% extends "admin_base.html" %}
+{% block title %}Pedidos de mesa | Temakeria{% endblock %}
+{% block extra_head %}
+{{ super() }}
+<script defer src="{{ url_for('static', filename='orders-admin.js') }}"></script>
+{% endblock %}
+{% block panel %}
+<a class="back" href="{{ url_for('admin.dashboard') }}">← Voltar ao painel</a>
+<div class="panel">
+  <h1>Pedidos de mesa</h1>
+  <nav class="panel-nav"><a href="{{ url_for('admin.dining_tables') }}">Configurar mesas e QR</a></nav>
+  {% if printer %}<p>Fila de impressão do Windows · {{ printer }}</p>{% else %}<p>Configure a impressora para enviar as comandas pendentes.</p>{% endif %}
+  <label class="check"><input id="auto-update-orders" type="checkbox" checked> Atualizar lista a cada 10 segundos</label>
+</div>
+<div id="order-list">
+  {% set states = {"pending": "Aguardando impressão", "sending": "Enviando à impressora", "sent": "Enviado à fila do Windows", "review": "Impressão precisa de conferência"} %}
+  {% for order in orders %}
+  <article class="panel">
+    <h2>Pedido {{ order.id }} · Mesa {{ order.table_number }}</h2>
+    <p>{{ states[order.print_state] }} · {{ order.total_cents | brl }}</p>
+    <ul>
+      {% for item in order["items"] %}
+      <li>{{ item.quantity }} × {{ item.name }}{% if item.options %} · {{ item.options | join(", ") }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% if order.notes %}<p>Observação · {{ order.notes }}</p>{% endif %}
+    {% if order.print_state in ("review", "sent") %}
+    <form method="post" action="{{ url_for('admin.requeue_order', order_id=order.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="button secondary" type="submit">Reimprimir pedido {{ order.id }}</button>
+    </form>
+    {% endif %}
+  </article>
+  {% else %}
+  <p>Nenhum pedido recebido.</p>
+  {% endfor %}
+</div>
+{% endblock %}

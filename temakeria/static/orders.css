@@ -1,0 +1,14 @@
+.order-page { padding-block: 1.5rem; }
+.order-products { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
+.order-product, #pedido { display: grid; align-content: start; gap: .7rem; padding: 1rem; border: 1px solid #c8ac6e; border-radius: .7rem; }
+.order-product h2 { margin: 0; }
+.order-page label, .order-page fieldset { display: grid; gap: .35rem; }
+.order-page fieldset label { display: flex; align-items: baseline; }
+.order-page :is(input, select, textarea) { font: inherit; }
+.order-page input[type="number"] { width: 5rem; }
+#pedido { margin-top: 1.5rem; }
+#pedido form { display: grid; gap: .7rem; }
+#order-items li { padding-block: .35rem; }
+#order-items button { margin-inline-start: .7rem; }
+
+.order-page [hidden] { display: none; }

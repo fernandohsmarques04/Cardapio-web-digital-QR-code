@@ -204,3 +204,32 @@ Os resultados técnicos estão no [relatório de auditoria](docs/AUDITORIA.md).
 ## Origem do código
 
 Importação seletiva do código existente no commit `17f08fbad587a66f2f0d976211df1238993ee737`. O histórico anterior permanece no repositório de origem. O projeto atual tem seu próprio histórico.
+
+## Receber pedidos das mesas e imprimir comandas
+
+1. No painel, confira as opções e marque **Disponível no cardápio** e **Aceitar
+   pedidos da mesa para este produto** nos itens que podem ser vendidos. Para
+   itens com preço-base, aprove as opções sem preço informado apenas se elas
+   estiverem incluídas. O pedido aceita uma variante para itens com preço por
+   tamanho ou quantidade e vários adicionais quando existe preço-base.
+2. Configure em `endereco-cardapio.txt` o endereço acessível pelo celular na
+   rede do restaurante e reinicie o sistema. Em **Pedidos de mesa → Configurar
+   mesas e QR**, cadastre as mesas e imprima o código correspondente a cada uma.
+   Pause a mesa no painel se precisar desativar o recebimento pelo QR.
+3. No Windows, instale a térmica, teste a impressão pelo driver e configure a
+   largura do papel nas propriedades da fila. Crie `impressora-comandas.txt`
+   na pasta da instalação com o nome exato da impressora que aparece em
+   **Impressoras e scanners**. Salve apenas o nome, em UTF-8. A primeira
+   configuração pode imprimir as comandas ainda pendentes.
+4. Faça um pedido fictício pelo QR. Confira mesa, itens, opções, quantidades,
+   observação e total em **Pedidos de mesa** e no papel.
+
+O pedido é salvo antes do envio ao Windows. O estado **Enviado à fila do
+Windows** confirma a entrega ao spooler. Se a impressão ficar com estado de
+conferência, verifique o papel e a fila do Windows antes de clicar em
+**Reimprimir**, para evitar duas vias. Sem impressora configurada, os pedidos
+continuam disponíveis no painel e aguardam impressão.
+
+Os pedidos, vínculos das mesas e estados de impressão fazem parte do backup.
+Se a configuração for movida para outro PC, confira o endereço do QR e o
+nome da impressora na nova máquina. Use os QR de pedido no Wi-Fi do salão.

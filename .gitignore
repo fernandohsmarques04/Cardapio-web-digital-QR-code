@@ -10,3 +10,4 @@ endereco-cardapio.txt
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm
+impressora-comandas.txt

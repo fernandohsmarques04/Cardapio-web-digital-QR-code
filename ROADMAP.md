@@ -15,3 +15,12 @@ O painel deve exibir grupos e preços para revisão e o cardápio só deve
 mostrar as opções aprovadas de itens publicados.
 
 Consulte STATUS.md para os resultados observados e README.md para instalação.
+
+## Pedidos das mesas
+
+O QR identifica uma mesa ativa. O cliente monta e envia a comanda pelo
+celular, e o painel mostra o número do pedido, a mesa e os itens. Repetir o
+mesmo envio deve devolver o número original. O preço é conferido no servidor
+e preservado na comanda. A impressão usa a fila do Windows e permite
+reimpressão manual após conferência. A aceitação operacional exige verificar
+o papel com a impressora e o QR com a rede do salão.

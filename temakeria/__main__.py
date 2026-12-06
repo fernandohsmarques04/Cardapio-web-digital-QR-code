@@ -1,4 +1,6 @@
 import argparse
+import hashlib
+import hmac
 import getpass
 import os
 import secrets
@@ -7,7 +9,7 @@ import webbrowser
 from contextlib import closing
 from ipaddress import ip_address
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
 from urllib.parse import urlsplit
 
 from waitress import create_server
@@ -15,6 +17,7 @@ from werkzeug.security import generate_password_hash
 
 from . import ROOT, create_app
 from .db import backup_database, connect, initialize
+from .printing import print_loop, recover_interrupted_prints
 
 
 def is_menu_host(host):
@@ -125,8 +128,9 @@ def main():
     if credentials is None:
         parser.error("abra Iniciar-Temakeria.cmd ou configure a senha com python -m temakeria init-admin")
 
+    order_key = hmac.new(credentials["session_key"].encode(), b"pedidos-de-mesa", hashlib.sha256).hexdigest()
     public = create_server(
-        create_app(args.database), host=args.public_host, port=args.public_port,
+        create_app(args.database, order_key=order_key), host=args.public_host, port=args.public_port,
         max_request_body_size=64 * 1024,
     )
     admin = create_server(
@@ -140,12 +144,16 @@ def main():
     panel_url = f"http://127.0.0.1:{args.admin_port}/admin"
     print(f"Cardápio: {menu_url}")
     print(f"Painel:   {panel_url}", flush=True)
+    recover_interrupted_prints(args.database)
+    printing_stopped = Event()
+    Thread(target=print_loop, args=(args.database, printing_stopped), daemon=True).start()
     Thread(target=admin.run, daemon=True).start()
     try:
         if args.open_panel:
             Thread(target=webbrowser.open, args=(panel_url,), daemon=True).start()
         public.run()
     finally:
+        printing_stopped.set()
         admin.close()
         public.close()
 

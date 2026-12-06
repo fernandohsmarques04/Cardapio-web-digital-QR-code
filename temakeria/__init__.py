@@ -8,11 +8,12 @@ from .db import close_db, delivery_options, get_db
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def create_app(database, *, admin_key=None, menu_url=None):
+def create_app(database, *, admin_key=None, menu_url=None, order_key=None):
     app = Flask(__name__)
     app.config.update(DATABASE=database, DATABASE_READONLY=admin_key is None, MENU_URL=menu_url)
     app.teardown_appcontext(close_db)
     app.jinja_env.filters["brl"] = format_brl
+    app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 
     @app.after_request
     def response_headers(response):
@@ -32,6 +33,7 @@ def create_app(database, *, admin_key=None, menu_url=None):
 
     if admin_key is not None:
         from .admin import admin
+        from . import order_admin
 
         app.config.update(
             SECRET_KEY=admin_key,
@@ -45,6 +47,11 @@ def create_app(database, *, admin_key=None, menu_url=None):
         app.register_blueprint(admin)
         app.add_url_rule("/", endpoint="start", view_func=lambda: redirect(url_for("admin.dashboard")))
         return app
+
+    from .orders import customer_orders
+
+    app.config.update(SECRET_KEY=order_key, SESSION_COOKIE_NAME="temakeria_pedido", SESSION_COOKIE_SAMESITE="Lax")
+    app.register_blueprint(customer_orders)
 
     @app.get("/")
     def start():

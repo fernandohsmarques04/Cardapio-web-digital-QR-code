@@ -1,0 +1,114 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+from uuid import uuid4
+from zipfile import ZipFile
+
+from temakeria import create_app
+from temakeria.db import backup_database, connect, initialize
+from temakeria.importar_delivery import carregar_catalogo
+from temakeria.printing import print_receipt, process_pending, receipt_lines, recover_interrupted_prints
+
+
+class PedidosTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.database = self.root / "catalogo.sqlite3"
+        initialize(self.database)
+        photos = self.root / "ficticias.zip"
+        with ZipFile(photos, "w"):
+            pass
+        carregar_catalogo(self.database, [{
+            "id_origem": "Demo1", "categoria": "Demonstração", "nome": "Temaki de teste",
+            "descricao": "", "preco_centavos": 3600, "fotos": [],
+            "opcoes": [{"grupo": "Recheio", "nome": "Recheio de teste", "preco_centavos": 399}],
+        }], photos)
+        self.admin = create_app(self.database, admin_key="admin-ficticio",
+                                menu_url="http://192.0.2.10:8080/cardapio").test_client()
+        with self.admin.session_transaction() as session:
+            session.update(authenticated=True, csrf="csrf-admin")
+        self.assertEqual(self.admin.post("/admin/mesas", data={"number": "2", "csrf": "csrf-admin"}).status_code, 303)
+        with closing(connect(self.database)) as db:
+            product = db.execute("SELECT id, category_id FROM products WHERE name = 'Temaki de teste'").fetchone()
+            self.token = db.execute("SELECT token FROM dining_tables").fetchone()[0]
+        self.assertEqual(self.admin.post(f"/admin/produtos/{product['id']}", data={
+            "csrf": "csrf-admin", "name": "Temaki de teste", "category_id": product["category_id"],
+            "price": "36,00", "available": "on", "approve_options": "on", "orderable": "on",
+        }).status_code, 303)
+        self.product_id = product["id"]
+        self.public = create_app(self.database, order_key="pedidos-ficticios").test_client()
+        self.url = f"/mesa/{self.token}"
+        self.assertIn("Temaki de teste", self.public.get(self.url).get_data(as_text=True))
+        with self.public.session_transaction() as session:
+            self.csrf = session["order_csrf"]
+
+    def order(self, *, price=3999, csrf=True):
+        return self.public.post(f"{self.url}/pedidos", json={
+            "key": "a" * 32, "notes": "Separar itens",
+            "items": [{"product": self.product_id, "quantity": 2, "choices": [0], "price": price}],
+        }, headers={"X-Order-Token": self.csrf} if csrf else {})
+
+    def test_pedido_e_painel_com_deduplicacao_e_validacao_de_preco(self):
+        self.assertEqual(self.admin.get("/admin/mesas/1/qr.png").mimetype, "image/png")
+        self.assertEqual(self.public.get("/admin/pedidos").status_code, 404)
+        self.assertEqual(self.order(csrf=False).status_code, 400)
+        self.assertEqual(self.order(price=1).status_code, 409)
+        created = self.order()
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.json, self.order().json)
+        screen = self.admin.get("/admin/pedidos").get_data(as_text=True)
+        self.assertIn("Mesa 2", screen)
+        self.assertIn("R$ 79,98", screen)
+        self.assertIn("Separar itens", screen)
+        with closing(connect(self.database)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM table_orders").fetchone()[0], 1)
+
+    def test_fila_conserva_dados_apos_falha_e_imprime_a_comanda_uma_vez(self):
+        self.assertEqual(self.order().status_code, 201)
+        with closing(connect(self.database)) as db, db:
+            db.execute("UPDATE products SET name = 'Preço alterado', price_cents = 100 WHERE id = ?", (self.product_id,))
+        calls = []
+        def unavailable(printer, order):
+            raise subprocess.TimeoutExpired("printer", 1)
+        with self.assertLogs("temakeria.printing", level="WARNING"):
+            self.assertTrue(process_pending(self.database, "Térmica de teste", dispatch=unavailable))
+        self.assertFalse(process_pending(self.database, "Térmica de teste"))
+        self.assertIn("precisa de conferência", self.admin.get("/admin/pedidos").get_data(as_text=True))
+        self.admin.post("/admin/pedidos/1/imprimir", data={"csrf": "csrf-admin"})
+        def fake_printer(printer, order):
+            calls.append((printer, receipt_lines(order)))
+        self.assertTrue(process_pending(self.database, "Térmica de teste", dispatch=fake_printer))
+        self.assertFalse(process_pending(self.database, "Térmica de teste", dispatch=fake_printer))
+        self.assertEqual(len(calls), 1)
+        self.assertIn("2x Temaki de teste", calls[0][1])
+        self.assertIn("TOTAL R$ 79,98", calls[0][1])
+        backup = backup_database(self.database, self.root / "backups")
+        with closing(connect(backup, readonly=True)) as db:
+            row = db.execute("SELECT items_json, print_state FROM table_orders").fetchone()
+            self.assertEqual(row["print_state"], "sent")
+            self.assertEqual(json.loads(row["items_json"])[0]["price_cents"], 3999)
+
+    def test_mesa_pausada_e_impressao_interrompida(self):
+        self.assertEqual(self.order().status_code, 201)
+        with closing(connect(self.database)) as db, db:
+            db.execute("UPDATE table_orders SET print_state = 'sending'")
+        recover_interrupted_prints(self.database)
+        self.assertFalse(process_pending(self.database, "Térmica de teste"))
+        self.admin.post("/admin/mesas/1/ativar", data={"csrf": "csrf-admin"})
+        self.assertEqual(self.public.get(self.url).status_code, 404)
+        self.assertEqual(self.order().status_code, 404)
+
+    @unittest.skipUnless(sys.platform == "win32", "Usa o spooler do Windows")
+    def test_impressora_desconhecida_no_windows(self):
+        self.assertEqual(self.order().status_code, 201)
+        with closing(connect(self.database, readonly=True)) as db:
+            order = db.execute("SELECT o.*, t.number FROM table_orders o JOIN dining_tables t ON t.id = o.table_id").fetchone()
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            print_receipt(f"Impressora inexistente {uuid4()}", order)
+        self.assertIn(b"Impressora indisponivel", error.exception.stderr)

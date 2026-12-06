@@ -39,6 +39,10 @@
       {% if product.has_photo %}<label class="check"><input type="checkbox" name="remove_photo"> Remover foto atual</label>{% endif %}
     </div>
     <label class="check"><input type="checkbox" name="available" {% if product.available %}checked{% endif %}> Disponível no cardápio</label>
+    <label class="check"><input type="checkbox" name="orderable" {% if product.orderable %}checked{% endif %}> Aceitar pedidos da mesa para este produto</label>
+    {% if options and not options.replaces_base %}
+    <small>Ao aceitar pedidos, confirme que as opções sem preço informado estão incluídas no preço-base.</small>
+    {% endif %}
     <div><button class="button" type="submit">Salvar produto</button></div>
   </form>
 </div>

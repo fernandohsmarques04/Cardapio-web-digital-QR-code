@@ -111,3 +111,16 @@ A suíte em Linux com Python 3.12 executou 33 casos, com 30 aprovações e
 três casos exclusivos do Windows ignorados. A regressão de navegador e o
 fluxo de aprovação e consulta das opções passaram em Chromium no desktop
 e no celular simulado.
+
+## Pedidos das mesas e comandas
+
+A branch de desenvolvimento `codex/pedidos-mesa-termica` adiciona um QR
+por mesa, envio pelo celular e fila de impressão no painel. Os pedidos
+e os estados da fila entram na cópia de segurança. Os cadastros locais
+são preservados e a aceitação de pedidos é ativada por produto.
+
+A suíte local em Linux executou 37 casos, com 33 aprovações e quatro casos
+exclusivos de Windows ignorados. O Chromium confirmou cadastro de mesa,
+geração do QR, envio em tela de celular e atualização da lista no painel.
+O ensaio de recuperação usou uma impressora simulada. A impressão em
+papel depende da térmica, do driver e da largura a serem usados no salão.

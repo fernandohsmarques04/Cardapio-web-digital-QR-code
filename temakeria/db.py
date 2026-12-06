@@ -37,6 +37,30 @@ SCHEMA = (
 )""",
 )
 
+ORDER_SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS dining_tables (
+        id INTEGER PRIMARY KEY,
+        number INTEGER NOT NULL UNIQUE CHECK (number BETWEEN 1 AND 999),
+        token TEXT NOT NULL UNIQUE,
+        active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+    )""",
+    """CREATE TABLE IF NOT EXISTS order_products (
+        product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE
+    )""",
+    """CREATE TABLE IF NOT EXISTS table_orders (
+        id INTEGER PRIMARY KEY,
+        table_id INTEGER NOT NULL REFERENCES dining_tables(id),
+        request_key TEXT NOT NULL,
+        items_json TEXT NOT NULL,
+        notes TEXT NOT NULL,
+        total_cents INTEGER NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        print_state TEXT NOT NULL DEFAULT 'pending'
+            CHECK (print_state IN ('pending', 'sending', 'sent', 'review')),
+        UNIQUE (table_id, request_key)
+    )""",
+)
+
 INITIAL_CATALOG = {
     "Combinados": [
         ("Combinado do Chef", "combinado-chef.webp"),
@@ -109,6 +133,8 @@ def initialize(path):
                     db.execute(statement)
                 seed_catalog(db)
                 db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            for statement in ORDER_SCHEMA:
+                db.execute(statement)
         db.execute("PRAGMA journal_mode = WAL")
 
 
@@ -156,14 +182,14 @@ def backup_database(path, directory):
             return snapshot.replace(output)
 
 
-def delivery_options(db, *, product_id=None):
+def delivery_options(db, *, product_id=None, approved_only=True):
     """Read options if this installation has run the updated importer."""
     if not db.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'delivery_options'"
     ).fetchone():
         return {}
     if product_id is None:
-        rows = db.execute("SELECT * FROM delivery_options WHERE approved = 1")
+        rows = db.execute("SELECT * FROM delivery_options WHERE approved = 1 OR ? = 0", (approved_only,))
     else:
         rows = db.execute("SELECT * FROM delivery_options WHERE product_id = ?", (product_id,))
     return {

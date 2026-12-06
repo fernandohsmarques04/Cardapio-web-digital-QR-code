@@ -1,0 +1,26 @@
+{% extends "admin_base.html" %}
+{% block title %}Mesas | Temakeria{% endblock %}
+{% block panel %}
+<a class="back" href="{{ url_for('admin.orders_dashboard') }}">← Pedidos de mesa</a>
+<div class="panel editor">
+  <h1>Mesas</h1>
+  {% if not menu_url %}<p>Configure o endereço do cardápio e reinicie o sistema para gerar os códigos QR.</p>{% endif %}
+  <form class="fields" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Número da mesa <input name="number" type="number" min="1" max="999" required></label>
+    <div><button class="button" type="submit">Adicionar mesa</button></div>
+  </form>
+  <ul>
+    {% for table in tables %}
+    <li>
+      Mesa {{ table.number }} · {{ "Ativa" if table.active else "Pausada" }}
+      {% if menu_url and table.active %}<a href="{{ url_for('admin.table_qr', table_id=table.id) }}">Abrir QR da mesa {{ table.number }}</a>{% endif %}
+      <form method="post" action="{{ url_for('admin.toggle_dining_table', table_id=table.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="button secondary" type="submit">{{ "Pausar" if table.active else "Ativar" }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}
