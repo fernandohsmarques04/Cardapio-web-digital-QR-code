@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from contextlib import closing
 from datetime import datetime
@@ -153,6 +154,26 @@ def backup_database(path, directory):
             timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
             output = directory / f"temakeria-{timestamp}-{uuid4().hex[:8]}.sqlite3"
             return snapshot.replace(output)
+
+
+def delivery_options(db, *, product_id=None):
+    """Read options if this installation has run the updated importer."""
+    if not db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'delivery_options'"
+    ).fetchone():
+        return {}
+    if product_id is None:
+        rows = db.execute("SELECT * FROM delivery_options WHERE approved = 1")
+    else:
+        rows = db.execute("SELECT * FROM delivery_options WHERE product_id = ?", (product_id,))
+    return {
+        row["product_id"]: {
+            "items": json.loads(row["options_json"]),
+            "replaces_base": row["replaces_base"],
+            "approved": row["approved"],
+        }
+        for row in rows
+    }
 
 
 def get_db():

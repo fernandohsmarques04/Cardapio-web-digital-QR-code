@@ -36,6 +36,18 @@ def validar_catalogo(produtos, fotos):
         preco = produto["preco_centavos"]
         if preco is not None and (type(preco) is not int or not 0 <= preco <= 999_999_999):
             raise ValueError(f"preço inválido no produto {codigo}")
+        opcoes = produto.get("opcoes", [])
+        if not isinstance(opcoes, list):
+            raise ValueError(f"lista de opções inválida no produto {codigo}")
+        for opcao in opcoes:
+            if not isinstance(opcao, dict) or any(
+                not isinstance(opcao.get(campo), str) or not opcao[campo].strip()
+                for campo in ("grupo", "nome")
+            ):
+                raise ValueError(f"opção inválida no produto {codigo}")
+            valor = opcao["preco_centavos"]
+            if valor is not None and (type(valor) is not int or not 0 <= valor <= 999_999_999):
+                raise ValueError(f"preço de opção inválido no produto {codigo}")
         if not isinstance(produto["fotos"], list):
             raise ValueError(f"lista de fotos inválida no produto {codigo}")
         for nome in produto["fotos"]:
@@ -54,7 +66,7 @@ def validar_catalogo(produtos, fotos):
 
 
 def carregar_catalogo(database, produtos, fotos):
-    """Acrescenta produtos desativados, preservando os cadastros existentes."""
+    """Acrescenta produtos desativados e opções pendentes de aprovação."""
     validar_catalogo(produtos, fotos)
     novos = 0
     with closing(connect(database)) as db, db, ZipFile(fotos) as imagens:
@@ -63,7 +75,13 @@ def carregar_catalogo(database, produtos, fotos):
             source_id TEXT PRIMARY KEY,
             product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE
         )""")
-        importados = {row["source_id"] for row in db.execute("SELECT source_id FROM delivery_imports")}
+        db.execute("""CREATE TABLE IF NOT EXISTS delivery_options (
+            product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
+            options_json TEXT NOT NULL,
+            replaces_base INTEGER NOT NULL CHECK (replaces_base IN (0, 1)),
+            approved INTEGER NOT NULL DEFAULT 0 CHECK (approved IN (0, 1))
+        )""")
+        importados = dict(db.execute("SELECT source_id, product_id FROM delivery_imports").fetchall())
         categorias = {
             row["name"].casefold(): row["id"]
             for row in db.execute("SELECT id, name FROM categories")
@@ -74,29 +92,35 @@ def carregar_catalogo(database, produtos, fotos):
 
         for produto in produtos:
             codigo = produto["id_origem"]
-            if codigo in importados:
-                continue
-            categoria = produto["categoria"]
-            chave_categoria = categoria.casefold()
-            if chave_categoria not in categorias:
-                categorias[chave_categoria] = db.execute(
-                    "INSERT INTO categories (name, visible) VALUES (?, 1)", (categoria,),
-                ).lastrowid
-            category_id = categorias[chave_categoria]
-            chave_produto = category_id, produto["nome"].casefold()
-            product_id = existentes.get(chave_produto)
+            product_id = importados.get(codigo)
             if product_id is None:
-                nome_foto = next(iter(produto["fotos"]), None)
-                foto = imagens.read(nome_foto) if nome_foto else None
-                product_id = db.execute(
-                    """INSERT INTO products
-                       (category_id, name, description, price_cents, available, photo)
-                       VALUES (?, ?, ?, ?, 0, ?)""",
-                    (category_id, produto["nome"], produto["descricao"], produto["preco_centavos"], foto),
-                ).lastrowid
-                novos += 1
-                existentes[chave_produto] = product_id
-            db.execute("INSERT INTO delivery_imports VALUES (?, ?)", (codigo, product_id))
+                categoria = produto["categoria"]
+                chave_categoria = categoria.casefold()
+                if chave_categoria not in categorias:
+                    categorias[chave_categoria] = db.execute(
+                        "INSERT INTO categories (name, visible) VALUES (?, 1)", (categoria,),
+                    ).lastrowid
+                category_id = categorias[chave_categoria]
+                chave_produto = category_id, produto["nome"].casefold()
+                product_id = existentes.get(chave_produto)
+                if product_id is None:
+                    nome_foto = next(iter(produto["fotos"]), None)
+                    foto = imagens.read(nome_foto) if nome_foto else None
+                    product_id = db.execute(
+                        """INSERT INTO products
+                           (category_id, name, description, price_cents, available, photo)
+                           VALUES (?, ?, ?, ?, 0, ?)""",
+                        (category_id, produto["nome"], produto["descricao"], produto["preco_centavos"], foto),
+                    ).lastrowid
+                    novos += 1
+                    existentes[chave_produto] = product_id
+                db.execute("INSERT INTO delivery_imports VALUES (?, ?)", (codigo, product_id))
+            if opcoes := produto.get("opcoes"):
+                db.execute(
+                    """INSERT INTO delivery_options (product_id, options_json, replaces_base)
+                       VALUES (?, ?, ?) ON CONFLICT(product_id) DO NOTHING""",
+                    (product_id, json.dumps(opcoes, ensure_ascii=False), produto["preco_centavos"] is None),
+                )
     return novos
 
 
@@ -115,7 +139,7 @@ def main():
     except (OSError, sqlite3.Error, ValueError, KeyError, BadZipFile, Image.DecompressionBombError) as error:
         parser.exit(1, f"Falha ao importar o catálogo: {error}\n")
     print(f"Backup criado em {backup}")
-    print(f"{novos} produtos adicionados como indisponíveis. Confira preços e opções no painel.")
+    print(f"{novos} produtos adicionados como indisponíveis. Confira preços e aprove as opções no painel.")
 
 
 if __name__ == "__main__":

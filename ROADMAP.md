@@ -9,4 +9,9 @@
 | 5. Instalação | Documentar instalação Windows, inicialização automática, localização de logs, backup e restauração. Fornecer instruções de Wi-Fi e acesso móvel que preservem o painel local. |
 | 6. Homologação | Executar suíte e fluxos entre painel e catálogo. Revisar evidências, produzir ZIP de entrega sem dados locais, configurar CI e abrir PR. Registrar o que exige a rede, o PC e a aprovação do restaurante. |
 
+Para o catálogo Delivery In Box, a aceitação exige recuperar as 230 opções
+dos 38 produtos sem duplicar registros ou alterar os cadastros locais.
+O painel deve exibir grupos e preços para revisão e o cardápio só deve
+mostrar as opções aprovadas de itens publicados.
+
 Consulte STATUS.md para os resultados observados e README.md para instalação.

@@ -89,3 +89,10 @@ Foi repetida a importação da cópia inteira em banco descartável. Foram
 inseridos 198 novos itens na primeira execução e zero na segunda. Os casos
 automatizados também verificam recusa de preço em texto e imagem inválida,
 preservação de produto existente e repetição após renomear item e categoria.
+
+Na auditoria das opções, a comparação entre o JSON e o banco identificou
+230 opções que o importador mantinha apenas no arquivo, afetando 38 produtos.
+A correção recupera esses dados pelo vínculo do Delivery. As opções ficam
+pendentes no painel, inclusive para produtos que já estavam disponíveis.
+A suíte compara cada grupo, nome, preço e posição do SQLite com a origem
+depois da reimportação e da cópia de segurança.

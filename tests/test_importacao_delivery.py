@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from contextlib import closing
@@ -7,8 +8,9 @@ from zipfile import ZipFile
 
 from PIL import Image, UnidentifiedImageError
 
-from temakeria.db import connect, initialize
-from temakeria.importar_delivery import carregar_catalogo
+from temakeria import create_app
+from temakeria.db import backup_database, connect, delivery_options, initialize
+from temakeria.importar_delivery import PACOTE, carregar_catalogo
 
 
 def foto_webp():
@@ -74,3 +76,81 @@ class ImportacaoDeliveryTests(unittest.TestCase):
                 self.assertIsNone(db.execute(
                     "SELECT name FROM sqlite_master WHERE name = 'delivery_imports'"
                 ).fetchone())
+
+
+    def test_recupera_todas_as_opcoes_em_banco_ja_importado(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            database = root / "catalogo.sqlite3"
+            initialize(database)
+            produtos = json.loads((PACOTE / "catalogo.json").read_text(encoding="utf-8"))["produtos"]
+            fotos = PACOTE / "fotos.zip"
+            self.assertEqual(carregar_catalogo(database, [dict(p, opcoes=[]) for p in produtos], fotos), 198)
+            with closing(connect(database)) as db, db:
+                db.execute("DROP TABLE delivery_options")
+                db.execute(
+                    "UPDATE products SET name = 'Nome local', price_cents = 7000, available = 1 "
+                    "WHERE id = (SELECT product_id FROM delivery_imports WHERE source_id = ?)",
+                    (next(p["id_origem"] for p in produtos if p["opcoes"]),),
+                )
+                anterior = [tuple(row) for row in db.execute("SELECT * FROM products ORDER BY id")]
+            for _ in range(2):
+                self.assertEqual(carregar_catalogo(database, produtos, fotos), 0)
+            backup = backup_database(database, root / "backups")
+            with closing(connect(backup, readonly=True)) as db:
+                self.assertEqual([tuple(row) for row in db.execute("SELECT * FROM products ORDER BY id")], anterior)
+                self.assertEqual(db.execute("SELECT count(*) FROM delivery_options").fetchone()[0], 38)
+                self.assertEqual(sum(len(p["opcoes"]) for p in produtos), 230)
+                for produto in produtos:
+                    product_id = db.execute(
+                        "SELECT product_id FROM delivery_imports WHERE source_id = ?", (produto["id_origem"],)
+                    ).fetchone()[0]
+                    opcoes = delivery_options(db, product_id=product_id).get(product_id)
+                    if produto["opcoes"]:
+                        self.assertEqual(opcoes["items"], produto["opcoes"])
+                        self.assertEqual(opcoes["replaces_base"], produto["preco_centavos"] is None)
+                        self.assertFalse(opcoes["approved"])
+                    else:
+                        self.assertIsNone(opcoes)
+
+    def test_opcoes_dependem_de_aprovacao_e_disponibilidade(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            database = root / "catalogo.sqlite3"
+            initialize(database)
+            fotos = root / "fotos.zip"
+            with ZipFile(fotos, "w"):
+                pass
+            produto = {
+                "id_origem": "Item1", "categoria": "Almoço", "nome": "Prato de teste",
+                "descricao": "", "preco_centavos": None, "fotos": [],
+                "opcoes": [
+                    {"grupo": "Tamanho", "nome": "Meia porção", "preco_centavos": 2250},
+                    {"grupo": "Tamanho", "nome": "Porção inteira", "preco_centavos": 3900},
+                ],
+            }
+            self.assertEqual(carregar_catalogo(database, [produto], fotos), 1)
+            with closing(connect(database)) as db:
+                product_id, category_id = db.execute(
+                    "SELECT id, category_id FROM products WHERE name = ?", (produto["nome"],)
+                ).fetchone()
+            editor = f"/admin/produtos/{product_id}"
+            admin = create_app(database, admin_key="teste").test_client()
+            public = create_app(database).test_client()
+            with admin.session_transaction() as session:
+                session.update(authenticated=True, csrf="teste")
+            form = {"csrf": "teste", "name": produto["nome"], "category_id": category_id}
+            self.assertIn("Meia porção", admin.get(editor).get_data(as_text=True))
+            self.assertEqual(admin.post(editor, data=dict(form, available="on")).status_code, 400)
+            self.assertEqual(admin.post(editor, data=dict(form, price="25,00", available="on")).status_code, 303)
+            self.assertNotIn("Meia porção", public.get("/cardapio").get_data(as_text=True))
+            self.assertEqual(admin.post(editor, data=dict(form, approve_options="on", available="on")).status_code, 303)
+            self.assertEqual(carregar_catalogo(database, [produto], fotos), 0)
+            html = public.get("/cardapio").get_data(as_text=True)
+            self.assertIn("A partir de", html)
+            self.assertIn("Meia porção · R$ 22,50", html)
+            self.assertIn("Porção inteira · R$ 39,00", html)
+            self.assertEqual(admin.post(f"{editor}/disponibilidade", data={"csrf": "teste", "available": "0"}).status_code, 303)
+            self.assertNotIn("Meia porção", public.get("/cardapio").get_data(as_text=True))
+            self.assertEqual(admin.post(editor, data=dict(form, price="25,00", available="on")).status_code, 303)
+            self.assertNotIn("Meia porção", public.get("/cardapio").get_data(as_text=True))

@@ -92,3 +92,22 @@ A suíte local executou 31 casos, com 28 aprovações e três casos exclusivos
 de Windows ignorados. A matriz da revisão e o ZIP correspondente são
 vinculados na descrição do PR. A verificação do catálogo real, dos preços
 do salão, do QR e da rede do restaurante segue no checklist presencial.
+
+### Recuperação das opções comerciais
+
+A auditoria confirmou que as opções estavam no JSON, mas ficavam fora do
+SQLite e do painel. A reimportação recupera os 38 conjuntos, com 230 opções
+na ordem de origem, pelos vínculos já cadastrados. O ensaio em SQLite
+temporário preservou os registros de produtos, incluindo um item renomeado
+e publicado, e acrescentou zero produtos nas duas reimportações. A cópia
+de segurança preservou os dados e as opções.
+
+O painel exige aprovação explícita para exibir as opções. O catálogo
+público respeita a disponibilidade do produto e a visibilidade da categoria.
+A aprovação dos valores do salão e a instalação definitiva seguem no
+[checklist presencial](docs/HOMOLOGACAO.md).
+
+A suíte em Linux com Python 3.12 executou 33 casos, com 30 aprovações e
+três casos exclusivos do Windows ignorados. A regressão de navegador e o
+fluxo de aprovação e consulta das opções passaram em Chromium no desktop
+e no celular simulado.

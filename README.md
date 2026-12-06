@@ -65,13 +65,21 @@ das opções quando informados pelo delivery.
    O identificador do Delivery evita duplicação nas próximas importações,
    mesmo se você renomear o item no painel.
 3. Abra `Iniciar-Temakeria.cmd`. Confira nomes, fotos, descrições e preços
-   do restaurante antes de disponibilizar cada item no painel.
+   do restaurante antes de disponibilizar cada item no painel. Em **Editar**,
+   compare as opções e os preços importados com os do salão. Marque
+   **Aprovar estas opções e preços para exibição no cardápio** e salve.
+   As opções aprovadas aparecem somente enquanto o produto estiver disponível
+   em uma categoria visível. Desmarque a aprovação para retirar as opções.
 
 O painel usa uma foto por produto. A importação usa a primeira foto da lista.
-Itens com preço total definido por opções ficam sem preço-base para revisão.
-As opções permanecem no JSON para consulta, pois o painel cadastra um preço
-por produto. Itens ativos do Almoço fazem parte da cópia. Confirme os horários
-locais antes de disponibilizá-los.
+A cópia traz 230 opções em 38 produtos. A reimportação recupera as opções
+pelos vínculos existentes sem alterar os produtos ou desfazer aprovações.
+Quando o preço total depende da opção, o painel usa o menor preço como
+**A partir de** ao aprovar com o preço do produto em branco. Para produtos
+com preço-base na origem, os valores das opções aparecem com um sinal de
+adição. Opções sem valor informado aparecem só pelo nome.
+Se os preços importados divergirem dos praticados no salão, deixe a
+aprovação desmarcada. Confirme os horários antes de disponibilizar itens do Almoço.
 
 Se um item importado por um pacote antigo já foi renomeado ou movido,
 confira o catálogo antes de rodar a nova importação. Essa versão antiga não

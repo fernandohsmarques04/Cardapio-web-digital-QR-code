@@ -16,7 +16,7 @@ from PIL import Image, ImageOps
 from werkzeug.security import check_password_hash
 
 from . import product_photo
-from .db import get_db
+from .db import delivery_options, get_db
 
 admin = Blueprint("admin", __name__, url_prefix="/admin")
 PRICE_PATTERN = re.compile(r"([0-9]{1,7})(?:[,.]([0-9]{1,2}))?")
@@ -219,9 +219,12 @@ def edit_product(product_id=None):
             whole, fraction = divmod(row["price_cents"], 100)
             product["price"] = f"{whole},{fraction:02d}"
 
+    options = delivery_options(db, product_id=product_id).get(product_id) if product_id is not None else None
     error = None
     if request.method == "POST":
         form = request.form
+        if options:
+            options["approved"] = "approve_options" in form
         category_id = next((item["id"] for item in categories if str(item["id"]) == form.get("category_id")), None)
         product.update(
             category_id=category_id,
@@ -237,6 +240,11 @@ def edit_product(product_id=None):
             if not 1 <= len(product["name"]) <= 120 or len(product["description"]) > 1000:
                 raise ValueError("Informe um nome de até 120 caracteres e uma descrição de até 1000.")
             price_cents = parse_price(product["price"])
+            if price_cents is None and options and options["approved"] and options["replaces_base"]:
+                totals = [item["preco_centavos"] for item in options["items"] if item["preco_centavos"] is not None]
+                if totals:
+                    price_cents = min(totals)
+                    product["price_from"] = True
             if price_cents is None and product["available"]:
                 raise ValueError("Informe um preço antes de publicar o produto.")
             upload = request.files.get("photo")
@@ -261,12 +269,17 @@ def edit_product(product_id=None):
                            price_cents = ?, price_from = ?, available = ? WHERE id = ?""",
                         (*values, product_id),
                     )
+                    if options:
+                        db.execute(
+                            "UPDATE delivery_options SET approved = ? WHERE product_id = ?",
+                            (options["approved"], product_id),
+                        )
                     if new_photo is not None or "remove_photo" in form:
                         db.execute("UPDATE products SET asset = NULL, photo = ? WHERE id = ?", (new_photo, product_id))
             flash("Produto salvo.")
             return redirect(url_for("admin.dashboard"), code=303)
     return render_template(
-        "product.html", product=product, product_id=product_id, categories=categories, error=error
+        "product.html", product=product, product_id=product_id, categories=categories, options=options, error=error
     ), 400 if error else 200
 
 
