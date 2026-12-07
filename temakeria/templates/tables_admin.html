@@ -1,0 +1,48 @@
+{% extends "service_base.html" %}
+{% block title %}Mesas e QR Codes | Temakeria{% endblock %}
+{% block workspace %}
+<h1>Mesas e QR Codes</h1>
+<div class="section-head">
+  <form class="fields inline" method="post">
+    {{ csrf() }}<label>Número da mesa<input name="number" type="number" min="1" max="999" required></label>
+    <button class="button">Adicionar mesa</button>
+  </form>
+  {% if menu_url %}
+  <div class="actions">
+    <a class="button secondary" href="{{ url_for('admin.tables_zip') }}">Baixar todos (.zip)</a>
+    <button class="button secondary" type="button" data-print="all">Imprimir todos</button>
+  </div>
+  {% else %}<p>Configure o endereço do cardápio para gerar os códigos QR.</p>{% endif %}
+</div>
+<div class="qr-grid">
+  {% for table in tables %}
+  <article class="seat {{ 'paused' if not table.active }}">
+    <h3>Mesa {{ "%02d"|format(table.number) }}</h3>
+    {% if table.active and config.PUBLIC_PORT %}
+    <a class="button" target="_blank" rel="noopener noreferrer" href="http://127.0.0.1:{{ config.PUBLIC_PORT }}/mesa/{{ table.token }}">Abrir cardápio com carrinho</a>
+    {% endif %}
+    {% if menu_url and table.active %}
+    {% set qr_url = url_for('admin.table_qr', table_id=table.id) %}
+    <img src="{{ qr_url }}" width="200" alt="QR da mesa {{ table.number }}">
+    <div class="actions">
+      <a href="{{ qr_url }}" download="mesa-{{ '%02d'|format(table.number) }}.png">Baixar PNG</a>
+      <button class="button secondary" type="button" data-print="one">Imprimir</button>
+    </div>
+    {% endif %}
+    {% if table.session_id %}<a href="{{ url_for('admin.service_detail', service_id=table.session_id) }}">Mesa ocupada · ver conta</a>
+    {% else %}
+    <details>
+      <summary>{{ "Ativa" if table.active else "Pausada" }} · Editar</summary>
+      <form method="post" class="fields" action="{{ url_for('admin.edit_dining_table', table_id=table.id) }}">
+        {{ csrf() }}<label>Novo número<input name="number" type="number" min="1" max="999" value="{{ table.number }}" required></label>
+        <button class="button">Salvar número</button>
+      </form>
+      <form method="post" action="{{ url_for('admin.toggle_dining_table', table_id=table.id) }}">
+        {{ csrf() }}<button class="button secondary">{{ "Pausar mesa" if table.active else "Ativar mesa" }}</button>
+      </form>
+    </details>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

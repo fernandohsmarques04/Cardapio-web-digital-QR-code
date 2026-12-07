@@ -1,0 +1,8 @@
+{% macro option_list(options) %}
+  <dl>
+    {% for option in options["items"] %}
+    {% if loop.changed(option.grupo) %}<dt><strong>{{ option.grupo }}</strong></dt>{% endif %}
+    <dd>{{ option.nome }}{% if option.preco_centavos is not none %} · {% if not options.replaces_base %}+ {% endif %}{{ option.preco_centavos | brl }}{% endif %}</dd>
+    {% endfor %}
+  </dl>
+{% endmacro %}

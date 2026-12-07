@@ -1,125 +1,40 @@
-# Cardápio Digital — Temakeria do Igor
+# Sistema integrado da Temakeria do Igor
 
-Aplicação web independente para consulta de cardápio por QR Code e administração local de produtos, categorias, preços, fotos e disponibilidade. Desenvolvida com Python, Flask, SQLite e Waitress.
+Uma instalação Windows atende o salão, o catálogo público e o caixa. O painel fica em 127.0.0.1. A cozinha recebe somente comandas físicas. Não há integração bancária, pagamento online ou emissão fiscal.
 
-## Estado do projeto
+## Instalação no Windows
 
-MVP em validação. O servidor público atende em `/cardapio` (porta 8080); o painel autenticado atende exclusivamente em localhost (porta 8081). O banco de dados é local. A implantação e os testes na rede do cliente ainda estão pendentes.
+1. Instale Python 3.15.0 de 64 bits com o comando `py`. Use uma pasta gravável no disco local. Copie a pasta de entrega inteira, sem trazer ambientes virtuais de outro PC.
+2. Execute `Instalar-Temakeria.cmd` com internet para preparar o ambiente. Essa etapa não cria um catálogo. Se já existir um banco, preserve a pasta anterior e confirme qual catálogo usar.
+3. Para transferir dados, gere uma cópia com `Fazer-Backup.cmd` no computador de origem. Transporte o arquivo SQLite por meio privado. **Antes de iniciar a pasta nova**, execute `Recuperar-Catalogo.cmd`, escolha o backup e confirme a contagem. A ferramenta recusa sobrescrever dados. O catálogo inicial de uma pasta vazia contém apenas exemplos.
+4. Execute `Configurar-Pedidos.cmd` para selecionar IP e térmica. Inicie com `Iniciar-Temakeria.cmd`. Mantenha a janela aberta. Após preparar as dependências, a operação local dispensa internet. O iniciador também prepara o ambiente na primeira execução.
+5. Para iniciar ao entrar no Windows, execute `Ativar-Inicio-Automatico.cmd` uma vez. Abra a aba Atendimento do painel normal com `Abrir-Painel.cmd`. O painel normal usa 8081 e a demonstração usa 8181. Para desativar, retire apenas o atalho Temakeria.lnk de `shell:startup`.
 
-## Funcionalidades
+## Acesso e rotina do salão
 
-- Cadastro e edição de categorias e produtos; controle de visibilidade e preços.
-- Upload e remoção de fotografias; catálogo público responsivo.
-- QR Code para endereço configurado, login administrativo, backup SQLite e inicialização automática no Windows.
+- Até o primeiro cadastro de equipe, o iniciador abre o painel sem digitar senha. Ele usa uma autorização de uso único de 60 segundos. Qualquer pessoa com acesso à conta do Windows e à pasta pode abrir o painel. Bloqueie o computador ao se afastar.
+- Antes de compartilhar o PC, cadastre o primeiro **gerente** em Equipe. Essa ação encerra o acesso automático e as sessões locais. A partir daí todos entram com login individual e senha de 12 a 128 caracteres. Cadastre outro gerente de confiança para recuperação. As sessões duram até oito horas. Use Sair ao trocar de operador.
+- Gerente controla equipe, catálogo, QR, configurações, relatórios, cancelamentos e descontos. Caixa pode receber e consultar o histórico. Atendentes operam mesas, pedidos e reimpressões. Use a aba Atendimento e selecione Ativar som para habilitar avisos.
+- Em Cardápio, edite produtos, fotos, preços e disponibilidade. Adicionais somam ao preço-base. Variações substituem o preço-base e exigem uma escolha. Confira os limites por grupo e as opções sem valor. Só autorize pedidos quando os itens incluídos no preço e os valores finais estiverem claros. Alterar opções pausa novos pedidos do produto até a revisão.
+- Em Mesas e QR, baixe ou imprima os códigos individuais ou em conjunto. Abra a mesa no painel. No Wi-Fi do restaurante, o QR conecta os celulares automaticamente ao atendimento aberto. Quem possui o link na rede local pode consultar a conta e pedir enquanto a mesa estiver aberta. O cardápio geral em /cardapio serve para consulta.
+- Avance os pedidos de Recebido até Entregue. O painel também aceita pedidos manuais. Em cancelamento, avise a cozinha se a comanda já saiu. Confira o papel antes de reenviar uma impressão incerta. O envio ao Windows não comprova saída física.
+- Registre apenas valores efetivamente recebidos. Combine dinheiro, Pix presencial, débito e crédito. Informe o motivo dos descontos. O fechamento exige a soma exata e pedidos entregues ou cancelados. A mesa é liberada e o acesso ao atendimento expira. Vendas usa a data local do fechamento e o valor líquido por conta.
+- `Testar-Pedidos.cmd` usa data/teste-pedidos.sqlite3 e impressão simulada. A demonstração usa as portas 8180 e 8181. Em Mesas e QR, clique em Abrir cardápio com carrinho. Para ver a Mesa 01 do catálogo normal, use Abrir-Cardapio-Cliente.cmd com o sistema iniciado. Para reabrir o painel de demonstração, use `Abrir-Painel.cmd --teste`. Nunca restaure a demonstração na produção.
 
-### Instalação no Windows
+## Rede
 
-1. Instale o Python 3.11 ou mais recente com o comando `py` habilitado.
-2. Extraia o ZIP. Se estiver mudando de computador, encerre o servidor antigo
-   e copie a pasta `data/` para a pasta extraída antes de iniciar.
-3. Dê dois cliques em `Iniciar-Temakeria.cmd`. Na primeira execução, o
-   iniciador baixa as dependências e pede uma senha para o painel. Se você
-   copiou a pasta `data/`, use a senha que já cadastrou.
-4. O painel abre no navegador. Mantenha a janela do iniciador aberta enquanto
-   o cardápio estiver em uso.
+Reserve o IPv4 do PC no roteador. Libere somente TCP 8080 na rede privada do restaurante e confirme que os celulares alcançam o PC. Guarde em endereco-cardapio.txt a URL completa, por exemplo `http://IP-RESERVADO:8080/cardapio`. Você também pode usar Configurações. Reinicie e confira os códigos. Mudanças de endereço exigem revisar as impressões. As variáveis TEMAKERIA_PUBLIC_PORT e TEMAKERIA_ADMIN_PORT permitem trocar as portas antes de iniciar. TEMAKERIA_MENU_URL tem precedência sobre o arquivo.
 
-Para instalar manualmente, rode os comandos abaixo no PowerShell, na pasta
-do projeto:
+Nunca encaminhe a porta administrativa 8081. Para dados móveis, só depois de autorização, use domínio HTTPS estável com TLS, proxy ou túnel que publique **apenas** o servidor público. Permita /cardapio, /mesa, /assets e /static e redirecione / para /cardapio. Não publique pastas do disco. Domínio, provedor e acesso à internet podem ter custos. Use DNS local e terminação TLS local para manter o mesmo endereço numa queda externa ou deixe um acesso alternativo por IP local. Apenas o endereço LAN funciona por padrão. Não há serviço externo contratado.
 
-```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m temakeria init-admin
-.\.venv\Scripts\python.exe -m temakeria serve
-```
+## Backup, atualização e retorno
 
-No Linux ou macOS, use `python3 -m venv .venv` e substitua
-`.\.venv\Scripts\python.exe` por `.venv/bin/python` nos demais comandos.
+- O banco de produção é data/temakeria.sqlite3. Proteja a pasta, fotos, backups, identificação das mesas e arquivos de configuração com permissões do Windows. Use disco local, fora de sincronização em nuvem.
+- A aplicação verifica o backup diário em backups/diarios enquanto está ligada. O painel também cria backups/manuais e o atalho Fazer-Backup.cmd grava em backups. Monitore espaço em disco, pois não há exclusão automática. Mantenha cópia externa protegida e teste recuperação em pasta nova.
+- Antes de atualizar, pare o atendimento e faça backup. Guarde a pasta completa anterior. Atualize o código sem substituir data, backups, impressora-comandas.txt e endereco-cardapio.txt. Execute o instalador e inicie manualmente antes de reativar o início automático. A primeira migração de salão guarda a cópia anterior em backups/antes-da-integracao.
+- Se houver falha, interrompa a versão nova e preserve o banco atualizado. Restaure uma cópia compatível em outra pasta, sem sobrescrever o original. Confira os totais, mesas abertas e impressões antes de retomar. Não volte a um backup antigo se já houve vendas novas sem antes reconciliá-las. Nunca opere duas instalações simultâneas.
+- A recuperação remove sessões do painel e tickets. Comandas pendentes e em envio ficam em conferência. Para falha de inicialização, confira data/inicio-automatico.log e data/operacao.log. Abra Iniciar-Temakeria.cmd manualmente com internet para reparar dependências. O início automático recusa versões divergentes. Não importe novamente o Delivery para restaurar o banco.
 
-- Painel no PC em <http://127.0.0.1:8081/admin>.
-- Cardápio no PC em <http://127.0.0.1:8080/cardapio>.
-- Para trocar a senha, pare o servidor com Ctrl+C, rode `init-admin` e
-  inicie o servidor novamente. Isso encerra as sessões anteriores.
+## Desenvolvimento
 
-A primeira inicialização importa o catálogo de exemplo e suas fotos. A **Surpresa do Cheff** vem com o valor inicial de **R$ 150,00** (valor inicial a confirmar com o cliente). Os demais pratos entram como
-indisponíveis e sem preço. Confira o catálogo no painel antes de imprimir o QR.
-
-### Iniciar ao entrar no Windows
-
-Depois de configurar a senha, abra `Ativar-Inicio-Automatico.cmd` na pasta
-definitiva do projeto. Na próxima vez que o Igor entrar na mesma conta do
-Windows, o sistema será iniciado em uma janela minimizada. Para abrir o
-painel, acesse <http://127.0.0.1:8081/admin>. Mensagens da inicialização ficam
-em `data/inicio-automatico.log`.
-
-Para desligar a inicialização automática, pressione Win+R, digite
-`shell:startup` e exclua o atalho **Temakeria**. Se mover a pasta do projeto,
-abra novamente `Ativar-Inicio-Automatico.cmd` no novo local para atualizar o
-atalho. Mantenha o PC ligado durante o atendimento.
-
-### Fazer backup e restaurar
-
-Abra `Fazer-Backup.cmd` para criar uma cópia datada do SQLite na pasta
-`backups/`. O cardápio pode continuar em uso durante a cópia. O arquivo
-inclui categorias, produtos, fotos enviadas, preços, disponibilidade e a
-credencial do painel. Guarde uma cópia em outro disco ou numa pasta privada.
-
-1. Para restaurar, pare o sistema com Ctrl+C na janela **Temakeria do Igor**.
-2. Mova a pasta `data/` atual para dentro de `backups/` e dê a ela um nome
-   como `data-anterior`, para poder voltar atrás.
-3. Crie uma nova pasta `data/`, copie o arquivo de backup escolhido para
-   dentro dela e renomeie a cópia para `temakeria.sqlite3`.
-4. Abra `Iniciar-Temakeria.cmd` e entre com a senha usada quando o backup
-   foi criado.
-
-Ao trocar de computador, você pode restaurar por esse procedimento ou copiar
-a pasta `data/` inteira com o servidor parado. O endereço do QR está no
-arquivo separado `endereco-cardapio.txt`. Se for um IP da rede local, use o
-IP do PC novo.
-
-### Acesso pelo Wi-Fi
-
-1. Com o PC ligado à rede do restaurante, rode `ipconfig` e identifique o
-   endereço IPv4 do adaptador conectado. Reserve esse endereço no roteador
-   se for imprimir um QR para uso na rede local.
-2. Libere a porta TCP **8080** no Firewall do Windows para o perfil privado e a
-   rede local. Se a rede de visitantes isolar os dispositivos do PC, use o
-   endereço público descrito abaixo.
-3. Na pasta do projeto, crie um arquivo de texto chamado
-   `endereco-cardapio.txt` e coloque o endereço real do PC na primeira linha.
-   Exemplo para `192.168.1.50`: `http://192.168.1.50:8080/cardapio`.
-   Salve e abra novamente `Iniciar-Temakeria.cmd`.
-
-4. No painel, baixe o QR Code. Escaneie com um celular conectado ao Wi-Fi.
-
-### Um QR para Wi-Fi e dados móveis
-
-Use um endereço público HTTPS estável ligado ao PC por um túnel. Com um
-Cloudflare Tunnel nomeado, por exemplo, instale o `cloudflared` no PC,
-crie o túnel no painel da Cloudflare e associe um hostname de um domínio
-gerenciado nessa conta. Configure o serviço de origem como
-`http://127.0.0.1:8080`. Essa porta serve somente o cardápio e suas fotos. O painel atende exclusivamente em `127.0.0.1:8081`.
-
-Com o túnel ativo, salve o endereço HTTPS real em `endereco-cardapio.txt`
-e abra novamente `Iniciar-Temakeria.cmd`. O argumento `serve --menu-url`
-também permite especificar o endereço em uma inicialização pelo terminal.
-
-O painel gera o PNG com a URL completa do cardápio. Para imprimir um único
-QR, teste esse endereço em um celular no Wi-Fi e depois com o Wi-Fi desligado.
-O banco permanece no PC. Não publique a porta administrativa nem arquivos de dados, backups ou credenciais.
-
-
-## Testes de regressão
-
-Após instalar as dependências, execute `python -m unittest discover -s tests -v`. A suíte usa um banco temporário, sem alterar o catálogo real.
-
-## Próximos passos
-
-1. Executar a suíte de testes e validar o fluxo completo de edição.
-2. Confirmar preços e imagens do catálogo com o cliente.
-3. Validar acesso em celulares, QR Code e restauração de backup.
-4. Instalar no computador do restaurante e homologar.
-
-## Origem do código
-
-Importação seletiva do código existente no commit `17f08fbad587a66f2f0d976211df1238993ee737`. O histórico anterior permanece no repositório de origem. O projeto atual tem seu próprio histórico.
+Execute `python -m unittest discover -s tests -v` no ambiente preparado. Para o teste completo, instale Playwright e zxing-cpp em ambiente de testes, instale o Chromium do Playwright e rode `python scripts/validar_salao.py --saida evidencias`. O argumento opcional `--axe` recebe um arquivo local axe.min.js. Consulte STATUS.md, ROADMAP.md e docs/HOMOLOGACAO.md.

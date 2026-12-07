@@ -1,0 +1,45 @@
+{% set active = order.session_id and not order.closed_at and not (service and service.closed_at) %}
+{% set states = {"pending": "Aguardando impressão", "sending": "Em impressão", "sent": "Enviado à fila de impressão", "review": "Impressão precisa de conferência"} %}
+<article class="panel ticket {{ 'fresh' if active and order.status == 'Recebido' }}">
+  <div class="section-head">
+    <h3>Pedido {{ order.id }}{% if not service %} · Mesa {{ "%02d"|format(order.table_number) }}{% endif %}</h3>
+    <strong>{{ order.total_cents | brl }}</strong>
+  </div>
+  <small>{{ order.created_at }} UTC · {{ order.source }}{% if order.created_by %} · {{ order.created_by }}{% endif %}</small>
+  <p class="{{ 'warning' if order.status == 'Cancelado' else 'price' }}">{{ order.status if order.session_id else 'Anterior à migração' }}{% if order.cancel_reason %} · {{ order.cancel_reason }}{% endif %}</p>
+  <ul>
+    {% for item in order["items"] %}
+    <li>{{ item.quantity }} × {{ item.name }} · {{ item.price_cents|brl }} un.
+      {% if item.options %}<small>{{ item.options | join(", ") }}</small>{% endif %}
+      {% if item.notes %}<em>{{ item.notes }}</em>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if order.notes %}<p>Observação · {{ order.notes }}</p>{% endif %}
+  {% if order.status != "Cancelado" %}
+  <small class="{{ 'warning' if order.print_state == 'review' }}">{{ "Simulado" if config.SIMULATED_PRINT and order.print_state == "sent" else states[order.print_state] }}</small>
+  <div class="actions">
+    {% if active and order.status in next_status %}
+    <form method="post" action="{{ url_for('admin.change_order_status', order_id=order.id) }}">
+      {{ csrf() }}{% if service %}<input type="hidden" name="detail" value="1">{% endif %}
+      <button class="button" name="status" value="{{ next_status[order.status] }}">{{ next_status[order.status] }}</button>
+    </form>
+    {% endif %}
+    {% if order.print_state in ("review", "sent") %}
+    <form method="post" action="{{ url_for('admin.requeue_order', order_id=order.id) }}" data-confirm="Confira a saída física antes de reenviar. Reimprimir esta comanda?">
+      {{ csrf() }}<button class="button secondary">Reimprimir pedido {{ order.id }}</button>
+    </form>
+    {% endif %}
+    {% if not service and active %}<a href="{{ url_for('admin.service_detail', service_id=order.session_id) }}">Ver conta</a>{% endif %}
+  </div>
+  {% if active and g.role == 'gerente' %}
+  <details><summary>Cancelar pedido</summary>
+    <form class="fields" method="post" action="{{ url_for('admin.change_order_status', order_id=order.id) }}" data-confirm="Cancelar o pedido e retirá-lo da conta?">
+      {{ csrf() }}{% if service %}<input type="hidden" name="detail" value="1">{% endif %}
+      <label>Motivo<input name="reason" maxlength="200" required></label>
+      <button class="button secondary" name="status" value="Cancelado">Confirmar cancelamento</button>
+    </form>
+  </details>
+  {% endif %}
+  {% endif %}
+</article>

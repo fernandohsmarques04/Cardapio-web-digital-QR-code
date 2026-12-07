@@ -1,8 +1,10 @@
 {% extends "admin_base.html" %}
+{% from "_delivery_options.html" import option_list %}
 {% block title %}Produto | Temakeria{% endblock %}
 {% block panel %}
 <a class="back" href="{{ url_for('admin.dashboard') }}">← Voltar ao painel</a>
 <div class="panel editor">
+  {% if product_id %}<a class="button secondary" href="{{ url_for('admin.edit_options', product_id=product_id) }}">Adicionais e variações</a>{% endif %}
   <h1>{{ "Editar produto" if product_id else "Novo produto" }}</h1>
   {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
   <form class="fields" method="post" enctype="multipart/form-data">
@@ -16,9 +18,16 @@
         {% endfor %}
       </select>
     </label>
-    <label>Descrição <textarea name="description" maxlength="600" rows="3">{{ product.description }}</textarea></label>
+    <label>Descrição <textarea name="description" maxlength="1000" rows="3">{{ product.description }}</textarea></label>
     <label>Preço (R$) <input name="price" inputmode="decimal" value="{{ product.price }}" maxlength="10" placeholder="29,90" aria-describedby="price-help"></label>
-    <small id="price-help">Para publicar um produto, informe o preço.</small>
+    <small id="price-help">{% if options and options.replaces_base %}Ao aprovar as opções, o menor preço será usado como “A partir de” se este campo estiver vazio.{% else %}Para publicar um produto, informe o preço.{% endif %}</small>
+    {% if options %}
+    <fieldset>
+      <legend>Opções do Delivery In Box</legend>
+      {{ option_list(options) }}
+      <label class="check"><input type="checkbox" name="approve_options" {% if options.approved %}checked{% endif %}> Aprovar estas opções e preços para exibição no cardápio</label>
+    </fieldset>
+    {% endif %}
     <label class="check"><input type="checkbox" name="price_from" {% if product.price_from %}checked{% endif %}> Exibir preço como “A partir de”</label>
     <div class="photo-field">
       {% if product.has_photo %}
@@ -31,6 +40,23 @@
       {% if product.has_photo %}<label class="check"><input type="checkbox" name="remove_photo"> Remover foto atual</label>{% endif %}
     </div>
     <label class="check"><input type="checkbox" name="available" {% if product.available %}checked{% endif %}> Disponível no cardápio</label>
+    <label class="check"><input type="checkbox" name="orderable" {% if product.orderable %}checked{% endif %}> Aceitar pedidos da mesa para este produto</label>
+    {% if options and not options.replaces_base %}
+    <small>Ao aceitar pedidos, confirme que as opções sem preço informado estão incluídas no preço-base.</small>
+    {% endif %}
+    {% if groups %}
+    <fieldset>
+      <legend>Limites de escolha para pedidos da mesa</legend>
+      <p>Confirme os limites de cada grupo. Por exemplo, mínimo 1 e máximo 1 exige exatamente uma opção.</p>
+      {% for group in groups %}
+      <fieldset>
+        <legend>{{ group.name }}</legend>
+        <label>Mínimo <input type="number" min="0" max="{{ group.count }}" name="group_min_{{ loop.index0 }}" value="{{ group.minimum }}"></label>
+        <label>Máximo <input type="number" min="0" max="{{ group.count }}" name="group_max_{{ loop.index0 }}" value="{{ group.maximum }}"></label>
+      </fieldset>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
     <div><button class="button" type="submit">Salvar produto</button></div>
   </form>
 </div>

@@ -1,0 +1,13 @@
+{% extends "admin_base.html" %}
+{% block title %}Impressões | Temakeria{% endblock %}
+{% block panel %}
+<h1>Impressões</h1>
+<section class="panel">
+<p>{{ 'Simulação · nenhum papel será emitido' if demo else printer or 'Impressora ainda não configurada' }}</p>
+<p>O envio ao Windows não confirma a saída do papel. Confira a térmica antes de reimprimir.</p>
+<a class="button" href="{{ url_for('admin.orders_dashboard') }}">Conferir pedidos</a>
+</section>
+<section class="panel"><h2>Últimos 200 eventos</h2>
+{% set states={'pending':'Na fila','sending':'Em envio','review':'Confira a impressão','sent':'Simulado' if demo else 'Enviado ao Windows'} %}
+{% for e in events %}<p><small>{{ e.moment }}</small> · Comanda {{ e.order_id }} · {{ states[e.state] }}</p>{% else %}<p>Sem eventos registrados.</p>{% endfor %}</section>
+{% endblock %}

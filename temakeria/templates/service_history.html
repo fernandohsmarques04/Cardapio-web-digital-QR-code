@@ -1,0 +1,22 @@
+{% extends "service_base.html" %}
+{% block title %}Histórico de contas | Temakeria{% endblock %}
+{% block workspace %}
+<h1>Histórico de contas</h1>
+<form class="fields inline">
+  <label>Número da mesa<input type="number" name="mesa" min="1" max="999" value="{{ table or '' }}"></label>
+  <button class="button">Filtrar</button>
+  <a href="{{ request.path }}">Todas as mesas</a>
+</form>
+{% for row in services %}
+<a class="panel section-head" href="{{ url_for('admin.service_detail', service_id=row.id) }}">
+  <b>#{{ row.id }} · Mesa {{ "%02d"|format(row.table_number) }}</b>
+  <small>{{ row.opened_at }} UTC · {{ row.opened_by }}</small>
+  {% if row.closed_at %}<span>{{ row.total_cents | brl }} · Encerrada por {{ row.closed_by }}</span>
+  {% else %}<span>Em aberto</span>{% endif %}
+</a>
+{% else %}<p>Nenhum atendimento encontrado.</p>{% endfor %}
+<div class="section-head">
+{% if page > 1 %}<a href="{{ url_for('admin.service_history', pagina=page-1, mesa=table) }}">Mais recentes</a>{% endif %}
+{% if more %}<a href="{{ url_for('admin.service_history', pagina=page+1, mesa=table) }}">Mais antigos</a>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,5 @@
+name = "atendimento"
+description = "Atendimentos, caixa, pedidos e consistência das migrações SQLite. Valide concorrência, reenvios e rollback em cópias."
+model = "gpt-6.2-astra"
+model_reasoning_effort = "high"
+developer_instructions = "Atendimentos, caixa, pedidos e consistência das migrações SQLite. Valide concorrência, reenvios e rollback em cópias. Respeite AGENTS.md e a divisão de arquivos definida pelo coordenador. Não publique dados, nem altere o banco de produção."

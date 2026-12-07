@@ -2,9 +2,75 @@
 {% block title %}Painel do cardápio | Temakeria{% endblock %}
 {% block panel %}
 <h1>Painel do cardápio</h1>
+<nav class="panel-nav" aria-label="Seções do painel">
+  <a href="{{ url_for('admin.dining_tables') }}">Cardápio do cliente com carrinho</a>
+  <a href="#produtos">Produtos</a><a href="#categorias">Categorias</a><a href="#qr">QR Code</a><a href="{{ url_for('admin.orders_dashboard') }}">Pedidos de mesa</a>
+</nav>
 <div class="dashboard">
   <div class="catalog">
-    <section class="panel">
+    <section class="panel" id="produtos">
+      <div class="section-head">
+        <h2>Produtos</h2>
+        {% if categories %}<a class="button" href="{{ url_for('admin.edit_product') }}">Novo produto</a>{% endif %}
+      </div>
+      <form class="fields filters" action="{{ url_for('admin.dashboard', _anchor='produtos') }}" method="get" role="search">
+        <label class="search-name">Nome do produto
+          <input type="search" name="q" maxlength="120" value="{{ filters.get('q', '') }}" placeholder="Buscar produto">
+        </label>
+        <label>Categoria
+          <select name="categoria">
+            <option value="">Todas</option>
+            {% for category in categories %}<option value="{{ category.id }}"{% if filters.get('categoria') == category.id|string %} selected{% endif %}>{{ category.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Estado
+          <select name="estado">
+            <option value="">Todos</option>
+            {% for value, label in [('publicado', 'Publicado'), ('oculto', 'Categoria oculta'), ('indisponivel', 'Indisponível')] %}
+            <option value="{{ value }}"{% if filters.get('estado') == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="filter-actions">
+          <button class="button secondary" type="submit">Filtrar</button>
+          {% if filters %}<a href="{{ url_for('admin.dashboard', _anchor='produtos') }}">Limpar filtros</a>{% endif %}
+        </div>
+      </form>
+      {% if products %}
+      <ul class="item-list products">
+        {% for product in products %}
+        <li>
+          <div class="product-info">
+            {% if product.has_photo %}
+            <img class="thumb" src="{{ url_for('admin.photo', product_id=product.id) }}" width="52" height="52" loading="lazy" alt="">
+            {% endif %}
+            <div>
+              <strong>{{ product.name }}</strong>
+              <small>{{ product.category }} · {% if product.price_cents is none %}Sem preço{% else %}{% if product.price_from %}A partir de {% endif %}{{ product.price_cents | brl }}{% endif %}</small>
+              <small class="availability{% if product.available and product.category_visible %} published{% endif %}">{% if product.available and product.category_visible %}Publicado{% elif product.available %}Categoria oculta{% else %}Indisponível{% endif %}</small>
+            </div>
+          </div>
+          <div class="product-actions">
+            {% if product.price_cents is not none %}
+            <form method="post" action="{{ url_for('admin.set_availability', product_id=product.id, **filters) }}">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="available" value="{{ 0 if product.available else 1 }}">
+              {% set action = "Pausar" if product.available else "Disponibilizar" %}
+              <button class="quick-action" aria-label="{{ action }} {{ product.name }}">{{ action }}</button>
+            </form>
+            {% endif %}
+            <a href="{{ url_for('admin.edit_product', product_id=product.id) }}" aria-label="Editar produto {{ product.name }}">Editar</a>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% elif filters %}
+      <p class="empty-results">Nenhum produto corresponde aos filtros.</p>
+      {% else %}
+      <p class="empty-results">Nenhum produto cadastrado.</p>
+      {% endif %}
+    </section>
+    <section class="panel" id="categorias">
       <div class="section-head">
         <h2>Categorias</h2>
         <a class="button" href="{{ url_for('admin.edit_category') }}">Nova categoria</a>
@@ -20,31 +86,8 @@
         {% endfor %}
       </ul>
     </section>
-    <section class="panel">
-      <div class="section-head">
-        <h2>Produtos</h2>
-        {% if categories %}<a class="button" href="{{ url_for('admin.edit_product') }}">Novo produto</a>{% endif %}
-      </div>
-      <ul class="item-list">
-        {% for product in products %}
-        <li>
-          {% if product.has_photo %}
-          <img class="thumb" src="{{ url_for('admin.photo', product_id=product.id) }}" width="52" height="52" loading="lazy" alt="">
-          {% endif %}
-          <div>
-            <strong>{{ product.name }}</strong>
-            <small>{{ product.category }}{% if product.price_cents is not none %} · {% if product.price_from %}A partir de {% endif %}{{ product.price_cents | brl }}{% endif %}</small>
-            <small>{% if product.available and product.category_visible %}Publicado{% elif product.available %}Categoria oculta{% else %}Indisponível{% endif %}</small>
-          </div>
-          <a href="{{ url_for('admin.edit_product', product_id=product.id) }}" aria-label="Editar produto {{ product.name }}">Editar</a>
-        </li>
-        {% else %}
-        <li>Nenhum produto cadastrado.</li>
-        {% endfor %}
-      </ul>
-    </section>
   </div>
-  <aside class="panel qr">
+  <aside class="panel qr" id="qr">
     <h2>QR Code do cardápio</h2>
     {% if config.MENU_URL %}
     <img src="{{ url_for('admin.qr') }}" alt="QR Code que abre o cardápio público" width="210" height="210">

@@ -1,0 +1,106 @@
+name: Temakeria • regressão e pacote Windows
+
+on:
+  push:
+    branches: [main, 'codex/**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  regressao:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.11', '3.12', '3.15']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+
+  jornada:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt playwright zxing-cpp
+      - run: python -m playwright install --with-deps chromium
+      - run: npm install --prefix "$RUNNER_TEMP/axe" --ignore-scripts axe-core@4.10.3
+      - run: python scripts/validar_salao.py --saida evidencias --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: jornada-simulada
+          path: evidencias/
+          retention-days: 7
+
+  entrega:
+    needs: [regressao, jornada]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Montar e testar a pasta de entrega
+        shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          mkdir -p entrega/Temakeria
+          git archive HEAD -- temakeria assets catalogo_delivery tests '*.cmd' requirements.txt endereco-cardapio.example.txt README.md STATUS.md ROADMAP.md CHANGELOG.md docs | tar -x -C entrega/Temakeria
+          cd entrega/Temakeria
+          find . -type f | LC_ALL=C sort > "$RUNNER_TEMP/temakeria-inventario.txt"
+          python -m pip install -r requirements.txt
+          python -m unittest discover -s tests -v
+          find . -type f | LC_ALL=C sort | diff -u "$RUNNER_TEMP/temakeria-inventario.txt" -
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Temakeria-Windows
+          path: entrega/
+          if-no-files-found: error
+
+  primeiro-inicio:
+    needs: entrega
+    runs-on: windows-latest
+    timeout-minutes: 8
+    env:
+      PY_PYTHON3: '3.15'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15'
+          update-environment: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: Temakeria-Windows
+          path: pacote extraido
+      - run: python -m pip install pywinpty
+      - run: python scripts/testar_primeiro_inicio.py "pacote extraido/Temakeria"
+      - name: Importar a cópia do Delivery In Box
+        working-directory: pacote extraido/Temakeria
+        run: .\.venv\Scripts\python.exe -m temakeria.importar_delivery
+      - name: Verificar assistente e teste de pedidos
+        run: python scripts/testar_primeiro_inicio.py "pacote extraido/Temakeria" --pedidos
+      - name: Verificar recuperação do catálogo da instalação de teste
+        working-directory: pacote extraido/Temakeria
+        shell: pwsh
+        run: |
+          'S' | .\.venv\Scripts\python.exe -m temakeria --database data/recuperado-ci.sqlite3 recuperar-catalogo --origem data/temakeria.sqlite3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\.venv\Scripts\python.exe -c "import sqlite3; db=sqlite3.connect('data/recuperado-ci.sqlite3'); assert db.execute('SELECT count(*) FROM delivery_imports').fetchone()[0] == 198"
