@@ -88,13 +88,25 @@ class IniciadoresWindowsTests(unittest.TestCase):
             self.assertIn(b"Extrair Tudo", result.stdout)
             self.assertFalse((pasta / ".venv").exists())
 
-    def test_log_do_inicio_automatico_sem_credencial(self):
+    def test_log_do_inicio_automatico_sem_catalogo(self):
         result = self.batch("Iniciar-Temakeria.cmd", "--automatico")
         self.assertNotEqual(result.returncode, 0)
         log = (self.root / "data" / "inicio-automatico.log").read_bytes()
         self.assertIn(b"Iniciando Temakeria", log)
-        self.assertIn(b"init-admin", log)
+        self.assertIn(b"Recuperar-Catalogo.cmd", log)
         self.assertIn(b"Processo encerrado com codigo", log)
+        self.assertFalse(self.db_path.exists())
+
+    def test_automatico_bloqueia_versao_antiga_antes_de_abrir_catalogo(self):
+        (self.root / "requirements.txt").write_text("Pillow==0.0.1\n", encoding="utf-8")
+        self.env["PIP_NO_INDEX"] = "1"
+        result = self.batch("Iniciar-Temakeria.cmd", "--automatico")
+        self.assertNotEqual(result.returncode, 0)
+        log = (self.root / "data" / "inicio-automatico.log").read_bytes()
+        self.assertIn(b"Pillow", log)
+        self.assertIn(b"0.0.1", log)
+        self.assertIn(b"Iniciar-Temakeria.cmd manualmente", log)
+        self.assertFalse(self.db_path.exists())
 
     def test_atalho_isolado_e_backup(self):
         initialize(self.db_path)

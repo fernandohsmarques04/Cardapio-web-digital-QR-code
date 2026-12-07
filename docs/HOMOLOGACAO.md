@@ -1,22 +1,14 @@
-# Checklist de homologação presencial
+# Conferência presencial pendente
 
-Registre data, operador, commit, URL da execução da CI, ID do artefato,
-versão do Python, versão do Windows e resultado por item. Use dados de
-demonstração nos ensaios ou autorização do responsável para usar o catálogo
-real. Registre evidências sem senhas, cookies ou arquivos de backup.
+Use uma janela de manutenção com o responsável. Registre data, operador, resultado e eventual falha sem fotografar senhas ou tokens.
 
-| Verificação | Critério de aceite | Resultado |
-| --- | --- | --- |
-| Instalação | Extrair todo o ZIP em pasta gravável e abrir `Iniciar-Temakeria.cmd`. O cardápio responde e o iniciador abre o painel local sem pedir senha. Em uma atualização, confirmar que os dados do catálogo continuam funcionando. | Pendente |
-| Início automático | Ativar na conta responsável, sair e entrar no Windows e abrir o cardápio. Conferir a tentativa correspondente no log local. | Pendente |
-| Catálogo | O responsável confirma nomes, fotos, preços e disponibilidade, incluindo o valor inicial da Surpresa do Cheff. Uma edição de teste aparece após recarregar o cardápio. | Pendente |
-| Catálogo do Delivery | Confirmar que os itens da cópia e suas fotos aparecem no painel após importar. Conferir os preços-base e as 230 opções dos 38 produtos no painel. Aprovar somente os preços válidos para o salão e conferir a exibição no cardápio pelo QR. Se a versão anterior já foi usada, conferir itens renomeados ou movidos. | Pendente |
-| Backup e restauração | Gerar backup e restaurar em uma pasta de teste, com o servidor original parado se forem usadas as mesmas portas. Conferir login, um preço e uma foto. Reiniciar a instância definitiva ao terminar. | Pendente |
-| Rede e painel | O Wi-Fi escolhido alcança o catálogo pela URL definitiva. O painel funciona no PC e a porta administrativa permanece inacessível a partir do celular. | Pendente |
-| QR impresso | Escanear uma prova impressa e conferir o endereço e o cardápio em celular real. Repetir com Wi-Fi desligado se o acesso por dados móveis fizer parte da operação. | Pendente |
-
-Um QR com IPv4 privado é destinado à rede local. Se o restaurante precisar
-atender também via dados móveis, use a URL pública HTTPS definitiva e
-direcione o túnel exclusivamente para a porta pública. Registre a modalidade
-acordada antes de imprimir as etiquetas. As instruções estão no
-[README](../README.md).
+- [ ] Identificar o catálogo de produção, preservar qualquer banco no destino e testar restauração em pasta isolada.
+- [ ] Confirmar fuso horário do Windows, espaço, conta de operação e permissões. Verificar início após reiniciar e entrar no Windows.
+- [ ] Conferir o catálogo aprovado e alterações posteriores. Revisar itens apenas para consulta, preços de variações e limites de escolha antes de liberá-los.
+- [ ] Reservar IP, verificar firewall e testar o acesso de um celular real no Wi-Fi. Confirmar bloqueio do painel pela rede.
+- [ ] Abrir as dez mesas individualmente, validar a identificação dos QR impressos e testar dois celulares na mesma mesa.
+- [ ] Com autorização, selecionar a térmica real e conferir largura, acentos, quantidade, adicionais, observações, corte, papel e reimpressão. Conferir a fila após falha. Nenhum painel digital de cozinha.
+- [ ] Testar som, pedido manual, entrega, conta, pagamento dividido e liberação em ambiente de ensaio. Validar que a sessão anterior perdeu acesso.
+- [ ] Conferir backup externo e recuperação. Validar o funcionamento local sem internet.
+- [ ] Se houver autorização, homologar o domínio HTTPS por dados móveis e a contingência por Wi-Fi. Conferir que apenas a interface pública está exposta.
+- [ ] Obter aprovação humana antes de merge, release e instalação definitiva.

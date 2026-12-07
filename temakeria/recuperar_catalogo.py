@@ -61,7 +61,11 @@ def recover_catalog(source, destination, root, *, confirm=input):
             return False
         check_destination(destination)
         with closing(connect(snapshot)) as db, db:
-            if db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'table_orders'").fetchone():
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            for table in ("local_admin_tickets", "panel_sessions"):
+                if table in tables:
+                    db.execute(f"DELETE FROM {table}")
+            if "table_orders" in tables:
                 changed = db.execute(
                     "UPDATE table_orders SET print_state = 'review' WHERE print_state IN ('pending', 'sending')"
                 ).rowcount

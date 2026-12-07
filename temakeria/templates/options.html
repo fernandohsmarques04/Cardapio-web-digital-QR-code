@@ -1,0 +1,22 @@
+{% extends "admin_base.html" %}
+{% block title %}Opções do produto | Temakeria{% endblock %}
+{% block panel %}
+<a href="{{ url_for('admin.edit_product', product_id=product.id) }}">← Voltar ao produto</a>
+<h1>{{ product.name }}</h1>
+<p>Ao alterar as opções, os pedidos deste produto ficam pausados até nova aprovação no cadastro. O preço-base permanece igual.</p>
+{% if error %}<p role="alert" class="notice error">{{ error }}</p>{% endif %}
+{% for item in items + [none] %}
+<details class="panel" {% if not item %}open{% endif %}>
+<summary>{{ item.grupo ~ " · " ~ item.nome if item else "Adicionar opção" }}</summary>
+<form class="fields" method="post">
+<input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="revision" value="{{ revision }}">
+<input type="hidden" name="index" value="{{ loop.index0 }}">
+<label>Tipo<select name="mode" {% if items %}disabled{% endif %}><option value="extra">Adicional sobre a base</option><option value="variant" {% if variants %}selected{% endif %}>Variação com preço final</option></select></label>
+<label>Grupo<input required maxlength="100" name="group" value="{{ item.grupo if item else '' }}"></label>
+<label>Opção<input required maxlength="120" name="name" value="{{ item.nome if item else '' }}"></label>
+<label>Preço em reais<input name="price" inputmode="decimal" required value="{{ '%d,%02d'|format(item.preco_centavos//100,item.preco_centavos%100) if item and item.preco_centavos is not none else '' }}"></label>
+<button class="button" name="action" value="save">Salvar opção</button>
+{% if item %}<button class="button secondary" name="action" value="remove" formnovalidate>Retirar esta opção</button>{% endif %}
+</form></details>
+{% endfor %}
+{% endblock %}

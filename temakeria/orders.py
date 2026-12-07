@@ -2,7 +2,6 @@
 
 from collections import Counter
 import hmac
-import json
 import re
 import secrets
 from contextlib import closing
@@ -10,6 +9,7 @@ from contextlib import closing
 from flask import Blueprint, abort, current_app, jsonify, render_template, request, session
 
 from .db import connect, delivery_options, get_db
+from .service import clean_note, current_service, order_history, save_order
 
 TABLE_PREFIX = "/mesa"
 customer_orders = Blueprint("customer_orders", __name__, url_prefix=TABLE_PREFIX)
@@ -23,7 +23,8 @@ def order_products(db, *, include_disabled=False):
         limits.setdefault(rule["product_id"], {})[rule["group_name"]] = (rule["minimum"], rule["maximum"])
     result = {}
     for row in db.execute(
-        """SELECT p.id, p.name, p.price_cents, p.price_from, c.name AS category
+        """SELECT p.id, p.name, p.price_cents, p.price_from, c.name AS category,
+                  c.id AS category_id, p.description, p.asset IS NOT NULL OR p.photo IS NOT NULL AS has_photo
            FROM products p LEFT JOIN order_products op ON p.id = op.product_id
            JOIN categories c ON c.id = p.category_id
            WHERE c.visible = 1 AND p.price_cents IS NOT NULL
@@ -78,8 +79,10 @@ def menu_for_table(token):
     table = table_for_token(db, token)
     if "order_csrf" not in session:
         session["order_csrf"] = secrets.token_urlsafe(24)
+    service = current_service(db, table["id"])
     return render_template(
         "order.html", table=table, token=token, products=order_products(db).values(),
+        session_id=service["id"] if authorized(service) else None,
         csrf=session["order_csrf"], request_key=secrets.token_urlsafe(24),
     )
 
@@ -114,14 +117,25 @@ def calculate_order(products, lines):
         if cents != displayed_price:
             raise ValueError("O preço mudou. Reabra o cardápio e confira o pedido.")
         items.append({
+            "product_id": product_id, "notes": clean_note(line.get("notes", "")),
             "name": product["name"], "quantity": quantity, "price_cents": cents,
             "options": [" – ".join((option["grupo"], option["nome"])) for option in selected],
         })
     return items, sum(item["price_cents"] * item["quantity"] for item in items)
 
 
-@customer_orders.post("/<token>/pedidos")
-def create_order(token):
+@customer_orders.after_request
+def private_response(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+def authorized(service):
+    return service is not None and session.get("service_id") == service["id"]
+
+
+def posted_data():
     if not current_app.secret_key:
         abort(404)
     key = request.headers.get("X-Order-Token", "")
@@ -131,28 +145,53 @@ def create_order(token):
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         abort(400)
-    request_key, notes = data.get("key"), data.get("notes", "")
-    if (not isinstance(request_key, str) or not KEY_PATTERN.fullmatch(request_key) or
-            not isinstance(notes, str) or len(notes) > 200):
-        abort(400)
-    notes = " ".join(notes.split())
-    # The public catalog connection stays read-only. Only this route opens a writer.
+    return data
+
+
+@customer_orders.post("/<token>/ativar")
+def activate(token):
+    code = posted_data().get("code")
+    db = get_db()
+    db.execute("BEGIN")
+    service = current_service(db, table_for_token(db, token)["id"])
+    if not service:
+        return jsonify(error="Peça à equipe para abrir o atendimento desta mesa."), 409
+    if not isinstance(code, str) or not re.fullmatch(r"[0-9]{6}", code) or not hmac.compare_digest(
+            service["access_code"], code):
+        return jsonify(error="Código inválido. Confira com a equipe."), 403
+    session["service_id"] = service["id"]
+    return jsonify(session_id=service["id"])
+
+
+@customer_orders.get("/<token>/conta")
+def account(token):
+    if not current_app.secret_key:
+        abort(404)
+    db = get_db()
+    db.execute("BEGIN")
+    service = current_service(db, table_for_token(db, token)["id"])
+    if not authorized(service):
+        return jsonify(session_id=None, authorized=False, open=bool(service), orders=[], total_cents=0)
+    orders = [
+        dict(number=row["id"], status=row["status"], total_cents=row["total_cents"],
+             items=row["items"], notes=row["notes"], created_at=row["created_at"])
+        for row in order_history(db, service["id"])
+    ]
+    total = sum(order["total_cents"] for order in orders if order["status"] != "Cancelado")
+    return jsonify(session_id=service["id"], authorized=True, open=True, orders=orders, total_cents=total)
+
+
+@customer_orders.post("/<token>/pedidos")
+def create_order(token):
+    data = posted_data()
     with closing(connect(current_app.config["DATABASE"])) as db, db:
         db.execute("BEGIN IMMEDIATE")
         table = table_for_token(db, token)
-        previous = db.execute(
-            "SELECT id FROM table_orders WHERE table_id = ? AND request_key = ?",
-            (table["id"], request_key),
-        ).fetchone()
-        if previous:
-            return jsonify(number=previous["id"])
+        service = current_service(db, table["id"])
+        if not authorized(service) or type(data.get("session_id")) is not int or data["session_id"] != service["id"]:
+            return jsonify(error="Atendimento inválido ou encerrado. Confirme com a equipe.", expired=True), 409
         try:
-            items, total = calculate_order(order_products(db), data.get("items"))
+            number, created = save_order(db, service, data, "cliente", "QR")
         except ValueError as error:
             return jsonify(error=str(error)), 409
-        order = db.execute(
-            """INSERT INTO table_orders (table_id, request_key, items_json, notes, total_cents)
-               VALUES (?, ?, ?, ?, ?)""",
-            (table["id"], request_key, json.dumps(items, ensure_ascii=False), notes, total),
-        )
-        return jsonify(number=order.lastrowid), 201
+        return jsonify(number=number), 201 if created else 200

@@ -1,44 +1,63 @@
-{% extends "admin_base.html" %}
-{% block title %}Pedidos de mesa | Temakeria{% endblock %}
-{% block extra_head %}
-{{ super() }}
-<script defer src="{{ url_for('static', filename='orders-admin.js') }}"></script>
-{% endblock %}
-{% block panel %}
-<a class="back" href="{{ url_for('admin.dashboard') }}">← Voltar ao painel</a>
-<div class="panel">
-  <h1>Pedidos de mesa</h1>
-  <nav class="panel-nav"><a href="{{ url_for('admin.dining_tables') }}">Configurar mesas e QR</a></nav>
-  <form method="post" action="{{ url_for('admin.enable_order_products') }}">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <p>Libera para pedidos os produtos de categorias visíveis com preço definido e opções conferidas.</p>
-    <button class="button secondary" type="submit">Liberar produtos aptos</button>
+{% extends "service_base.html" %}
+{% block title %}Atendimento | Temakeria do Igor{% endblock %}
+{% block workspace %}
+<div class="section-head">
+  <h1>Atendimento</h1>
+  <div class="actions">
+    {% if g.role == "gerente" %}<a href="{{ url_for('admin.dining_tables') }}">Mesas e QR Codes</a>{% endif %}
+    {% if g.role != "atendente" %}<a href="{{ url_for('admin.service_history') }}">Histórico de contas</a>{% endif %}
+    <a href="/admin/impressoes">Impressões</a>
+  </div>
+</div>
+<div class="section-head">
+  <div>
+    {% if config.SIMULATED_PRINT %}<small>Impressão simulada · nenhum papel será emitido</small>
+    {% elif printer %}<small>Impressora · {{ printer }}</small>
+    {% else %}<p class="warning">Impressora não configurada. As comandas ficam na fila.</p>{% endif %}
+    <small id="monitor" role="status">Atualização automática a cada 8 segundos</small>
+  </div>
+  <button class="button secondary" id="sound" type="button" aria-pressed="false">Ativar som</button>
+</div>
+<div id="order-list" class="stack" data-latest="{{ orders[0].id if orders else 0 }}">
+  {% set new = orders | selectattr('status','equalto','Recebido') | selectattr('session_id') | list | length %}
+  {% set failures = orders | selectattr('print_state','equalto','review') | rejectattr('status','equalto','Cancelado') | list | length %}
+  {% set busy = tables | selectattr('session_id') | list | length %}
+  <div class="metrics">
+    <div><b>{{ tables|length - busy }}</b> Livres</div>
+    <div><b>{{ busy }}</b> Ocupadas</div>
+    <a href="#fila" {% if new %}class="bright"{% endif %}><b>{{ new }}</b> Novos pedidos</a>
+    <a href="/admin/impressoes" {% if failures %}class="danger"{% endif %}><b>{{ failures }}</b> Para conferir</a>
+  </div>
+  <div class="tables">
+    {% for table in tables %}
+    <article class="seat {{ 'busy' if table.session_id }}">
+      <div class="section-head"><h3>Mesa {{ "%02d"|format(table.number) }}</h3>
+        <small>{{ "Ocupada" if table.session_id else "Livre" }}</small>
+      </div>
+      {% if table.session_id %}
+      <a class="button" href="{{ url_for('admin.service_detail', service_id=table.session_id) }}">Conta · {{ table.total_cents|brl }}</a>
+      {% else %}
+      <form action="{{ url_for('admin.open_service', table_id=table.id) }}" method="post">
+        {{ csrf() }}<button class="button secondary">Abrir mesa</button>
+      </form>
+      {% endif %}
+    </article>
+    {% else %}<p>Nenhuma mesa ativa.</p>{% endfor %}
+  </div>
+  <h2 id="fila">Pedidos recentes</h2>
+  <div class="tickets">
+  {% for order in orders %}{% include "_ticket.html" %}
+  {% else %}<p>Nenhum pedido recebido.</p>{% endfor %}
+  </div>
+</div>
+{% if g.role == "gerente" %}
+<details class="panel">
+  <summary>Disponibilidade para pedidos</summary>
+  <form method="post" action="{{ url_for('admin.enable_order_products') }}" data-confirm="Ativar todos os produtos aptos, inclusive os pausados?">
+    {{ csrf() }}
+    <p>Reativa todos os produtos de categorias visíveis com preço definido e opções conferidas.</p>
+    <button class="button secondary">Liberar produtos aptos</button>
   </form>
-  {% if printer %}<p>Fila de impressão do Windows · {{ printer }}</p>{% else %}<p>Configure a impressora para enviar as comandas pendentes.</p>{% endif %}
-  <label class="check"><input id="auto-update-orders" type="checkbox" checked> Atualizar lista a cada 10 segundos</label>
-</div>
-<div id="order-list">
-  <h2>Comandas pendentes e enviadas</h2>
-  {% set states = {"pending": "Aguardando impressão", "sending": "Enviando à impressora", "sent": "Enviado à fila do Windows", "review": "Impressão precisa de conferência"} %}
-  {% for order in orders %}
-  <article class="panel">
-    <h2>Pedido {{ order.id }} · Mesa {{ order.table_number }}</h2>
-    <p>{{ states[order.print_state] }} · {{ order.total_cents | brl }}</p>
-    <ul>
-      {% for item in order["items"] %}
-      <li>{{ item.quantity }} × {{ item.name }}{% if item.options %} · {{ item.options | join(", ") }}{% endif %}</li>
-      {% endfor %}
-    </ul>
-    {% if order.notes %}<p>Observação · {{ order.notes }}</p>{% endif %}
-    {% if order.print_state in ("review", "sent") %}
-    <form method="post" action="{{ url_for('admin.requeue_order', order_id=order.id) }}">
-      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="button secondary" type="submit">Reimprimir pedido {{ order.id }}</button>
-    </form>
-    {% endif %}
-  </article>
-  {% else %}
-  <p>Nenhum pedido recebido.</p>
-  {% endfor %}
-</div>
+</details>
+{% endif %}
 {% endblock %}

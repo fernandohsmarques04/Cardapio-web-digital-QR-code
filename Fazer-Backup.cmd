@@ -10,7 +10,7 @@ pause
 exit /b 0
 
 :falta_instalacao
-echo Abra Iniciar-Temakeria.cmd e configure a senha antes de fazer backup.
+echo Abra Iniciar-Temakeria.cmd e confira o painel antes de fazer backup.
 :falha
 popd
 pause

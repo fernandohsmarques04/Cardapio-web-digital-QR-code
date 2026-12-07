@@ -4,6 +4,7 @@
 {% block panel %}
 <a class="back" href="{{ url_for('admin.dashboard') }}">← Voltar ao painel</a>
 <div class="panel editor">
+  {% if product_id %}<a class="button secondary" href="{{ url_for('admin.edit_options', product_id=product_id) }}">Adicionais e variações</a>{% endif %}
   <h1>{{ "Editar produto" if product_id else "Novo produto" }}</h1>
   {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
   <form class="fields" method="post" enctype="multipart/form-data">

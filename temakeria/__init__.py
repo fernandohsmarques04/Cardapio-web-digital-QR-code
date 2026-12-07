@@ -1,11 +1,38 @@
 import io
+from collections import OrderedDict, deque
+from datetime import timedelta
+from ipaddress import ip_address
 from pathlib import Path
+from threading import Lock
+from time import monotonic
 
-from flask import Flask, abort, redirect, render_template, send_file, send_from_directory, url_for
+from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, send_from_directory, url_for
 
 from .db import close_db, delivery_options, get_db
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+class RequestLimits:
+    """Janela móvel em memória para o processo Waitress do computador central."""
+
+    def __init__(self):
+        self.buckets = OrderedDict()
+        self.lock = Lock()
+
+    def exceeded(self, key, limit):
+        with self.lock:
+            now = monotonic()
+            attempts = self.buckets.setdefault(key, deque())
+            self.buckets.move_to_end(key)
+            if len(self.buckets) > 4096:
+                self.buckets.popitem(last=False)
+            while attempts and attempts[0] <= now - 60:
+                attempts.popleft()
+            if len(attempts) >= limit:
+                return True
+            attempts.append(now)
+            return False
 
 
 def create_app(database, *, admin_key=None, menu_url=None, order_key=None, local_access=False):
@@ -14,13 +41,42 @@ def create_app(database, *, admin_key=None, menu_url=None, order_key=None, local
     app.teardown_appcontext(close_db)
     app.jinja_env.filters["brl"] = format_brl
     app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+    limits = RequestLimits()
+
+    @app.before_request
+    def restrict_access():
+        remote = request.remote_addr
+        if admin_key is not None:
+            try:
+                local = ip_address(remote).is_loopback
+            except ValueError:
+                local = False
+            if not local:
+                abort(403)
+            if request.method == "POST" and request.endpoint in {"admin.login", "admin.local_login"}:
+                if limits.exceeded(("login",), 12):
+                    return render_template("error.html", title="Muitas tentativas",
+                                           message="Aguarde um minuto antes de entrar novamente."), 429, {"Retry-After": "60"}
+        elif request.blueprint == "customer_orders":
+            token = request.view_args["token"][:40]
+            if request.method == "POST":
+                limit = 15 if request.endpoint == "customer_orders.activate" else 40
+                blocked = (limits.exceeded(("post", remote), 180)
+                           or limits.exceeded((request.endpoint, token), limit))
+            else:
+                blocked = limits.exceeded(("read", remote), 1200)
+            if blocked:
+                return jsonify(error="Muitas tentativas. Aguarde um minuto e tente de novo."), 429, {"Retry-After": "60"}
 
     @app.after_request
     def response_headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        )
         if admin_key is not None:
             response.headers["Cache-Control"] = "no-store"
-            response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; form-action 'self'"
         elif response.mimetype == "text/html":
             response.headers["Cache-Control"] = "no-cache"
         return response
@@ -33,7 +89,8 @@ def create_app(database, *, admin_key=None, menu_url=None, order_key=None, local
 
     if admin_key is not None:
         from .admin import admin
-        from . import order_admin
+        from . import operations, order_admin
+        from .staff import SESSION_SECONDS
 
         app.config.update(
             SECRET_KEY=admin_key,
@@ -41,12 +98,13 @@ def create_app(database, *, admin_key=None, menu_url=None, order_key=None, local
             TRUSTED_HOSTS=["127.0.0.1", "localhost"],
             SESSION_COOKIE_NAME="temakeria_admin",
             SESSION_COOKIE_SAMESITE="Strict",
+            PERMANENT_SESSION_LIFETIME=timedelta(seconds=SESSION_SECONDS),
             MAX_CONTENT_LENGTH=9 * 1024 * 1024,
             MAX_FORM_MEMORY_SIZE=128 * 1024,
-            MAX_FORM_PARTS=40,
+            MAX_FORM_PARTS=128,
         )
         app.register_blueprint(admin)
-        app.add_url_rule("/", endpoint="start", view_func=lambda: redirect(url_for("admin.dashboard")))
+        app.add_url_rule("/", endpoint="start", view_func=lambda: redirect(url_for("admin.login")))
         return app
 
     from .orders import customer_orders

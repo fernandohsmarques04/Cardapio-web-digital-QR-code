@@ -1,0 +1,20 @@
+{% extends "admin_base.html" %}
+{% block title %}Configurações | Temakeria{% endblock %}
+{% block panel %}
+<h1>Configurações</h1>
+<section class="panel"><h2>Backup</h2>
+<p>O sistema guarda uma cópia diária enquanto estiver ligado. Copie também os backups para outra unidade protegida.</p>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button name="action" value="backup" class="button">Criar cópia agora</button></form></section>
+{% if demo %}<p>Demonstração isolada. A impressão é simulada e os ajustes da instalação ficam bloqueados.</p>{% else %}
+<section class="panel"><h2>Endereço do QR</h2>
+<form class="fields" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label>Endereço público do cardápio<input required type="url" name="address" value="{{ address or '' }}" placeholder="https://dominio-do-restaurante/cardapio"></label>
+<p>Uma mudança de domínio ou de IP exige conferir os QR já impressos.</p>
+<button name="action" value="url" class="button">Salvar endereço</button></form></section>
+<section class="panel"><h2>Impressora da cozinha</h2><p>{{ printer or 'Nenhuma impressora configurada' }}</p>
+<a href="?detectar=1">Listar impressoras do Windows</a>
+{% if printers %}<form method="post" class="fields"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label>Impressora<select name="printer" required><option value="">Escolha a térmica</option>{% for name in printers %}<option>{{ name }}</option>{% endfor %}</select></label>
+<p>A fila pendente começa a ser enviada quando a impressora é configurada.</p>
+<button class="button" name="action" value="printer">Usar esta impressora</button></form>{% endif %}</section>
+{% endif %}{% endblock %}

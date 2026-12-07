@@ -2,7 +2,7 @@
 {% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">{% endblock %}
 {% block body_class %}admin{% endblock %}
 {% block header %}
-  {% if session.get("authenticated") %}
+  {% if g.role %}
   <form method="post" action="{{ url_for('admin.logout') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <button class="button secondary" type="submit">Sair</button>
@@ -10,8 +10,26 @@
   {% endif %}
 {% endblock %}
 {% block content %}
-<main class="shell admin-main">
+<div class="shell panel-layout{% if not g.role %} access-layout{% endif %}">
+  {% if g.role %}
+  <a class="skip-panel" href="#conteudo">Pular para o conteúdo</a>
+  <nav class="sidebar" aria-label="Painel principal">
+    <div class="operator"><strong>{{ g.actor if g.staff_id else "Acesso local" }}</strong><small>{{ g.role | capitalize }}</small></div>
+    {% set links = [('orders_dashboard', 'Atendimento'), ('print_history', 'Impressões')] %}
+    {% if g.role != "atendente" %}
+      {% set links = links + [('service_history', 'Contas')] %}
+    {% endif %}
+    {% if g.role == "gerente" %}
+      {% set links = links + [('dining_tables', 'Mesas e QR'), ('dashboard', 'Cardápio'), ('reports', 'Relatórios'), ('staff', 'Equipe'), ('settings', 'Configurações')] %}
+    {% endif %}
+    {% for endpoint, label in links %}
+    <a href="{{ url_for('admin.' ~ endpoint) }}"{% if request.endpoint == 'admin.' ~ endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+<main id="conteudo" class="admin-main">
   {% for kind, message in get_flashed_messages(with_categories=true) %}<p class="notice{% if kind == 'error' %} error{% endif %}" role="status">{{ message }}</p>{% endfor %}
   {% block panel %}{% endblock %}
 </main>
+</div>
 {% endblock %}

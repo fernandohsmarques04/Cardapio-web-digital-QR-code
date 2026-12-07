@@ -1,0 +1,15 @@
+{% extends "admin_base.html" %}
+{% block extra_head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='admin-service.css') }}">
+<script defer src="{{ url_for('static', filename='orders-admin.js') }}"></script>
+{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+{% block panel %}
+<div class="service">
+  {% if request.endpoint != 'admin.orders_dashboard' %}
+  <a href="{{ url_for('admin.orders_dashboard') }}">← Voltar ao atendimento</a>
+  {% endif %}
+  {% block workspace %}{% endblock %}
+</div>
+{% endblock %}

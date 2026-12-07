@@ -1,0 +1,67 @@
+{% extends "admin_base.html" %}
+{% block title %}Equipe | Temakeria{% endblock %}
+{% block panel %}
+<h1>Equipe</h1>
+{% if not employees %}
+<p class="notice">Cadastre primeiro um gerente. O atalho do Windows passará a pedir login e senha para todos e as sessões locais serão encerradas. Guarde as credenciais em local seguro.</p>
+{% endif %}
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+<div class="staff-layout">
+  <section class="panel">
+    <h2>{{ 'Editar cadastro' if employee else 'Novo cadastro' }}</h2>
+    <form class="fields" method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label>Nome <input name="name" maxlength="80" required value="{{ request.form.get('name', employee.name if employee else '') }}"></label>
+      <label>Login <input name="login" autocomplete="off" autocapitalize="none" minlength="3" maxlength="40" required {% if employee %}readonly{% endif %} value="{{ employee.login if employee else request.form.get('login', '') }}"></label>
+      <label>Perfil
+        <select name="role" required>
+          {% for value, title in roles.items() if employees or value == 'gerente' %}
+          <option value="{{ value }}" {% if request.form.get('role', employee.role if employee else 'atendente') == value %}selected{% endif %}>{{ title }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>{{ 'Nova senha' if employee else 'Senha' }}
+        <input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" {% if not employee %}required{% endif %}>
+      </label>
+      <small>Use pelo menos 12 caracteres.{% if employee %} Deixe em branco para manter a senha.{% endif %}</small>
+      <label>Confirmar senha <input type="password" name="confirm" autocomplete="new-password" maxlength="128" {% if not employee %}required{% endif %}></label>
+      {% if employee %}
+        <label class="check"><input type="checkbox" name="active" {% if employee.active %}checked{% endif %}> Conta ativa</label>
+        <p>Salvar encerra as sessões desta pessoa.</p>
+      {% endif %}
+      <div class="filter-actions">
+        <button class="button">Salvar cadastro</button>
+        {% if employee %}<a href="{{ url_for('admin.staff') }}">Cancelar</a>{% endif %}
+      </div>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Permissões</h2>
+    <dl>
+      <dt>Atendente</dt><dd>Atende mesas, lança pedidos, atualiza o andamento e acompanha as impressões.</dd>
+      <dt>Caixa</dt><dd>Também recebe pagamentos, fecha contas e consulta o histórico.</dd>
+      <dt>Gerente</dt><dd>Tem acesso completo, incluindo descontos, cancelamentos, cardápio, equipe e configurações.</dd>
+    </dl>
+    {% if employees %}
+    <h2>Cadastros</h2>
+    <ul class="item-list">
+      {% for person in employees %}
+      <li>
+        <div><strong>{{ person.name }}</strong><small>{{ person.login }} · {{ roles[person.role] }}{% if not person.active %} · Inativo{% endif %}</small></div>
+        <a href="{{ url_for('admin.staff', employee_id=person.id) }}" aria-label="Editar {{ person.login }}">Editar</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+</div>
+<section class="panel">
+  <h2>Atividade no painel</h2>
+  <small>Últimos 50 registros em horário local</small>
+  <ul class="item-list">
+    {% for event in history %}
+    <li><div><strong>{{ event.action }}</strong> {{ event.detail }}<small>{{ event.actor }} · {{ event.moment }}</small></div></li>
+    {% else %}<li>Nenhum registro.</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

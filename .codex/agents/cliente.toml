@@ -1,0 +1,5 @@
+name = "cliente"
+description = "Interface do cliente e acessibilidade. Use Playwright com banco isolado e valide as oito larguras indicadas no projeto."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"
+developer_instructions = "Interface do cliente e acessibilidade. Use Playwright com banco isolado e valide as oito larguras indicadas no projeto. Respeite AGENTS.md e a divisão de arquivos definida pelo coordenador. Não publique dados, nem altere o banco de produção."

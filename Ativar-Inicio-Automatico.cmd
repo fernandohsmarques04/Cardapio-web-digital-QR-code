@@ -24,7 +24,7 @@ pause
 exit /b 0
 
 :falta_instalacao
-echo Abra Iniciar-Temakeria.cmd e configure a senha antes de ativar.
+echo Abra Iniciar-Temakeria.cmd e confira o painel antes de ativar.
 pause
 exit /b 1
 

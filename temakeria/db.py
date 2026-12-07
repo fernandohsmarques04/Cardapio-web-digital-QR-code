@@ -43,6 +43,12 @@ LOCAL_ACCESS_SCHEMA = """CREATE TABLE IF NOT EXISTS local_admin_tickets (
 )"""
 
 ORDER_SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS delivery_options (
+        product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
+        options_json TEXT NOT NULL,
+        replaces_base INTEGER NOT NULL CHECK (replaces_base IN (0, 1)),
+        approved INTEGER NOT NULL DEFAULT 0 CHECK (approved IN (0, 1))
+    )""",
     """CREATE TABLE IF NOT EXISTS dining_tables (
         id INTEGER PRIMARY KEY,
         number INTEGER NOT NULL UNIQUE CHECK (number BETWEEN 1 AND 999),
@@ -130,6 +136,10 @@ def is_empty_legacy_catalog(db, schema):
 
 
 def initialize(path):
+    from .print_history import install_history
+    from .service import migrate_service
+    from .staff import initialize_staff
+
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with closing(connect(path)) as db:
         with db:
@@ -148,6 +158,9 @@ def initialize(path):
             db.execute(LOCAL_ACCESS_SCHEMA)
             for statement in ORDER_SCHEMA:
                 db.execute(statement)
+            migrate_service(db)
+            install_history(db)
+            initialize_staff(db)
         db.execute("PRAGMA journal_mode = WAL")
 
 

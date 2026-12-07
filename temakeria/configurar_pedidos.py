@@ -1,7 +1,7 @@
 """Configuração local da rede e da impressora para pedidos pelo QR."""
 
 import json
-import secrets
+import os
 import subprocess
 from contextlib import closing
 from ipaddress import IPv4Address
@@ -61,10 +61,18 @@ def choose(label, choices, current, *, initial_choice=None):
         print("Escolha um número da lista.")
 
 
+def write_setting(path, value):
+    with TemporaryDirectory(dir=path.parent, prefix=".configurar-") as directory:
+        temporary = Path(directory) / path.name
+        temporary.write_text(value + "\n", encoding="utf-8")
+        temporary.replace(path)
+
+
 def configure(root, addresses, printers):
     url_file = root / "endereco-cardapio.txt"
     printer_file = root / "impressora-comandas.txt"
-    urls = [f"http://{address}:8080/cardapio" for address in addresses]
+    port = int(os.environ.get("TEMAKERIA_PUBLIC_PORT", "8080"))
+    urls = [f"http://{address}:{port}/cardapio" for address in addresses]
     old_url = url_file.read_text(encoding="utf-8-sig").strip() if url_file.exists() else ""
     old_printer = printer_file.read_text(encoding="utf-8-sig").strip() if printer_file.exists() else ""
     url = choose("Endereço do cardápio para o QR", urls, old_url,
@@ -73,10 +81,7 @@ def configure(root, addresses, printers):
 
     for path, value in ((url_file, url), (printer_file, printer)):
         if value:
-            with TemporaryDirectory(dir=root, prefix=".configurar-") as directory:
-                temporary = Path(directory) / path.name
-                temporary.write_text(value + "\n", encoding="utf-8")
-                temporary.replace(path)
+            write_setting(path, value)
     if not (printer or old_printer):
         print("O painel vai receber pedidos e aguardar a configuração da impressora.")
     if not (url or old_url):
@@ -88,8 +93,7 @@ def prepare_demo(database):
     """Inclui uma mesa e um produto no banco exclusivo de demonstração."""
     with closing(connect(database)) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        table = db.execute("SELECT token FROM dining_tables WHERE number = 1").fetchone()
-        if table:
+        if db.execute("SELECT 1 FROM order_products LIMIT 1").fetchone():
             return
         category = db.execute("INSERT INTO categories (name, visible) VALUES ('Demonstração', 1)").lastrowid
         product = db.execute(
@@ -97,4 +101,3 @@ def prepare_demo(database):
                VALUES (?, 'Temaki de demonstração', 1250, 1)""", (category,)
         ).lastrowid
         db.execute("INSERT INTO order_products VALUES (?)", (product,))
-        db.execute("INSERT INTO dining_tables (number, token) VALUES (1, ?)", (secrets.token_urlsafe(24),))

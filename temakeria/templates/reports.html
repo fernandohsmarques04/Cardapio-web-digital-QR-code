@@ -1,0 +1,33 @@
+{% extends "admin_base.html" %}
+{% block title %}Vendas | Temakeria{% endblock %}
+{% block extra_head %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static',filename='reports.css') }}">{% endblock %}
+{% block panel %}
+<p class="eyebrow">Caixa · {{ first.strftime('%d/%m/%Y') }} até {{ last.strftime('%d/%m/%Y') }}</p>
+<h1>Vendas</h1>
+<div class="panel">
+<nav class="panel-nav" aria-label="Períodos"><a href="?periodo=dia">Hoje</a><a href="?periodo=semana">Esta semana</a><a href="?periodo=mes">Este mês</a></nav>
+<form class="range" method="get">
+<label>De<input required type="date" name="inicio" value="{{ first }}"></label>
+<label>Até<input required type="date" name="fim" value="{{ last }}"></label>
+<button class="button">Consultar</button>
+</form></div>
+<div class="metrics">
+{% for label,value in [('Faturamento líquido',total|brl),('Ticket por conta',average|brl),('Contas pagas',sales|length),('Pedidos vendidos',count)] %}
+<div><small>{{ label }}</small><strong>{{ value }}</strong></div>{% endfor %}
+</div>
+<p>Valores após descontos, pela data local de fechamento. Contas abertas ficam fora das vendas.</p>
+<div class="charts">
+<section class="panel"><h2>Vendas por dia</h2>
+{% for day,amount in daily %}<p class="pair">{{ day[8:] }}/{{ day[5:7] }}/{{ day[:4] }} <b>{{ amount|brl }}</b></p><progress aria-label="Vendas em {{ day }}" value="{{ amount }}" max="{{ peak }}"></progress>{% else %}<p>Sem vendas no período.</p>{% endfor %}</section>
+<section class="panel"><h2>Recebimentos</h2>
+{% for method,amount in methods %}<p class="pair">{{ method }} <b>{{ amount|brl }}</b></p><progress aria-label="{{ method }}" value="{{ amount }}" max="{{ total or 1 }}"></progress>{% else %}<p>Nenhum pagamento.</p>{% endfor %}</section>
+<section class="panel"><h2>Mais vendidos</h2>
+{% for name,qty in products %}<p class="pair">{{ name }} <b>{{ qty }} un.</b></p>{% else %}<p>Nenhum item vendido.</p>{% endfor %}</section>
+<section class="panel"><h2>Contas por mesa</h2>
+{% for number,qty in tables %}<p class="pair">Mesa {{ number }} <b>{{ qty }}</b></p>{% else %}<p>Nenhuma conta paga.</p>{% endfor %}</section>
+</div>
+<section class="panel"><h2>Histórico de vendas</h2>
+{% for sale in sales %}<p class="pair"><a href="/admin/atendimentos/{{ sale.id }}">{{ sale.day }} · Mesa {{ sale.table_number }} · Conta {{ sale.id }}</a><b>{{ sale.total_cents|brl }}</b></p>{% else %}<p>Sem fechamentos.</p>{% endfor %}</section>
+<section class="panel"><h2>Cancelamentos ({{ cancelled|length }})</h2><small>Por data de cancelamento, inclusive em contas abertas.</small>
+{% for o in cancelled %}<p class="pair">Pedido {{ o.id }} · {{ o.cancel_reason }} <b>{{ o.total_cents|brl }}</b></p>{% endfor %}</section>
+{% endblock %}

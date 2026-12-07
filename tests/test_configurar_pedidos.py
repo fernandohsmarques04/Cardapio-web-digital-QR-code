@@ -41,13 +41,13 @@ class ConfiguracaoPedidosTests(unittest.TestCase):
             original = real.read_bytes()
             prepare_demo(demo)
             with closing(connect(demo, readonly=True)) as db:
-                table = db.execute("SELECT number, token FROM dining_tables").fetchone()
+                table = db.execute("SELECT number, token FROM dining_tables WHERE number = 1").fetchone()
                 product = db.execute(
                     "SELECT name, price_cents FROM products JOIN order_products ON product_id = id"
                 ).fetchone()
             prepare_demo(demo)
             with closing(connect(demo, readonly=True)) as db:
-                self.assertEqual(db.execute("SELECT token FROM dining_tables").fetchone()[0], table["token"])
+                self.assertEqual(db.execute("SELECT token FROM dining_tables WHERE number = 1").fetchone()[0], table["token"])
                 self.assertEqual(db.execute("SELECT count(*) FROM order_products").fetchone()[0], 1)
             self.assertEqual(table["number"], 1)
             self.assertEqual(tuple(product), ("Temaki de demonstração", 1250))

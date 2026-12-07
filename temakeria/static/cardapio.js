@@ -1,24 +1,29 @@
 (() => {
-  const search = document.querySelector('#busca');
+  const search = document.getElementById('busca');
   if (!search) return;
 
   const links = [...document.querySelectorAll('[data-category]')];
-  const sections = [...document.querySelectorAll('[data-section]')];
-  const status = document.querySelector('#search-status');
-  const empty = document.querySelector('#sem-resultados');
   const normalize = text => text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const sections = [...document.querySelectorAll('[data-section]')].map(section => {
+    const heading = section.querySelector('h2').textContent;
+    const dishes = [...section.querySelectorAll('.dish')].map(dish => ({
+      dish,
+      content: normalize([heading, ...[...dish.querySelectorAll('h3, p, .dish-options')].map(node => node.textContent)].join(' ')),
+    }));
+    return {section, dishes};
+  });
+  const status = document.getElementById('search-status');
+  const empty = document.getElementById('sem-resultados');
   let category = '';
 
   function update() {
-    const query = normalize(search.value.trim());
+    const terms = normalize(search.value.trim()).split(/\s+/);
     let total = 0;
-    for (const section of sections) {
+    for (const {section, dishes} of sections) {
       const selected = !category || section.dataset.section === category;
-      const categoryName = section.querySelector('h2').textContent;
       let matches = 0;
-      for (const dish of section.querySelectorAll('.dish')) {
-        const content = normalize(categoryName + ' ' + dish.textContent);
-        dish.hidden = !selected || !content.includes(query);
+      for (const {dish, content} of dishes) {
+        dish.hidden = !selected || !terms.every(term => content.includes(term));
         if (!dish.hidden) matches++;
       }
       section.hidden = matches === 0;
@@ -32,6 +37,12 @@
     status.textContent = total === 1 ? '1 prato encontrado.' : total + ' pratos encontrados.';
   }
 
+  function reset() {
+    search.value = '';
+    category = '';
+    update();
+  }
+
   for (const link of links) {
     link.addEventListener('click', event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -42,10 +53,9 @@
   }
   search.closest('label').hidden = false;
   search.addEventListener('input', update);
-  document.querySelector('#limpar-busca').addEventListener('click', () => {
-    search.value = '';
-    category = '';
-    update();
+  document.getElementById('limpar-busca').addEventListener('click', () => {
+    reset();
     search.focus();
   });
-})();
+  document.querySelector('[data-featured]')?.addEventListener('click', reset);
+})()

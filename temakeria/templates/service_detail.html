@@ -1,0 +1,82 @@
+{% extends "service_base.html" %}
+{% block title %}Mesa {{ "%02d"|format(service.table_number) }} | Atendimento{% endblock %}
+{% block workspace %}
+<div class="section-head">
+  <div>
+    <p class="eyebrow">Atendimento {{ service.id }} · {{ "Encerrado" if service.closed_at else "Em aberto" }}</p>
+    <h1>Mesa {{ "%02d"|format(service.table_number) }}</h1>
+    <small>{{ service.opened_at }} UTC · {{ service.opened_by }}</small>
+  </div>
+  {% if not service.closed_at %}
+  <div class="pin"><small>Código para o cliente</small><strong id="access-code">{{ service.access_code }}</strong></div>
+  {% endif %}
+</div>
+<div class="columns">
+  <div class="stack">
+    {% if not service.closed_at %}
+    <details class="panel" id="manual"><summary>Novo pedido manual</summary>
+      {% if products %}
+      <form method="post" class="fields" action="{{ url_for('admin.manual_order', service_id=service.id) }}" id="manual-order">
+        {{ csrf() }}
+        <input type="hidden" name="key" value="{{ key }}">
+        <input type="hidden" name="items">
+        <label>Produto<select id="product">{% for product in products %}
+          <option value="{{ product.id }}" data-product='{{ product|tojson }}'>{{ product.category }} · {{ product.name }} · {{ product.price_cents|brl }}</option>
+        {% endfor %}</select></label>
+        <div id="options"></div>
+        <label>Quantidade<input type="number" value="1" min="1" max="30" id="quantity"></label>
+        <label>Observação do prato<input id="item-note" maxlength="200"></label>
+        <button type="button" id="add-item" class="button secondary">Adicionar prato</button>
+        <div id="cart-lines" class="stack"></div>
+        <label>Observação geral<input name="notes" maxlength="200"></label>
+        <button class="button" id="send-order" disabled>Enviar pedido</button>
+      </form>
+      {% else %}<p>Não há produtos liberados para pedidos.</p>{% endif %}
+    </details>
+    {% endif %}
+    <div class="section-head"><h2>Pedidos</h2>{% if not service.closed_at %}<a href="{{ request.path }}">Atualizar conta</a>{% endif %}</div>
+    {% for order in orders %}{% include "_ticket.html" %}
+    {% else %}<p>Nenhum pedido nesta conta.</p>{% endfor %}
+  </div>
+  <aside class="panel stack">
+    <div class="section-head"><h2>Conta</h2><strong>{{ subtotal|brl }}</strong></div>
+    {% if service.closed_at %}
+      {% if service.discount_cents %}<p>Desconto de {{ service.discount_cents|brl }} · {{ service.discount_reason }}</p>{% endif %}
+      {% for payment in payments %}<p>{{ payment.method }} · {{ payment.amount_cents|brl }}</p>{% endfor %}
+      <strong>Recebido · {{ service.total_cents|brl }}</strong>
+      <small>{{ service.closed_at }} UTC · {{ service.closed_by }}</small>
+    {% elif g.role in ('caixa','gerente') %}
+      {% if orders|selectattr("status","in",next_status)|list %}
+      <p>Conclua todos os pedidos para liberar o fechamento.</p>
+      {% else %}
+      <form id="settle" method="post" class="fields" action="{{ url_for('admin.close_service', service_id=service.id) }}" data-confirm="Confirma o recebimento e a liberação da mesa?">
+        {{ csrf() }}<input name="subtotal" type="hidden" value="{{ subtotal }}">
+        {% if subtotal %}
+        <p>Registre apenas os valores recebidos presencialmente. Combine as formas de pagamento se necessário.</p>
+        {% for key, method in methods.items() %}
+        <label>{{ method }} (R$)<input inputmode="decimal" name="{{ key }}" placeholder="0,00" data-payment></label>
+        {% endfor %}
+        {% if g.role == 'gerente' %}
+        <details><summary>Aplicar desconto</summary>
+          <div class="fields">
+            <label>Desconto (R$)<input name="discount" inputmode="decimal" placeholder="0,00"></label>
+            <label>Motivo do desconto<input name="reason" maxlength="200"></label>
+          </div>
+        </details>
+        {% endif %}
+        <output id="balance" aria-live="polite"></output>
+        {% endif %}
+        <button class="button">{{ 'Receber e fechar conta' if subtotal else 'Liberar mesa sem saldo' }}</button>
+      </form>
+      {% endif %}
+    {% endif %}
+    <details>
+      <summary>Histórico do atendimento</summary>
+      {% for event in events %}
+      <p>{{ event.action }}{% if event.order_id %} · #{{ event.order_id }}{% endif %} · {{ event.actor }}</p>
+      <small>{{ event.created_at }} UTC {{ event.detail }}</small>
+      {% endfor %}
+    </details>
+  </aside>
+</div>
+{% endblock %}

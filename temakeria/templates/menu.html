@@ -11,59 +11,72 @@
 <header class="menu-header">
   <div class="menu-wrap">
     <a class="menu-brand" href="{{ url_for('menu') }}">
-      <img src="{{ url_for('asset', filename='logo.webp') }}" width="46" height="46" alt="">
+      <img src="{{ url_for('asset', filename='logo.webp') }}" width="48" height="48" alt="">
       <span>Temakeria do Igor</span>
     </a>
-    <span class="menu-location">Santiago, RS</span>
+    {% block menu_context %}<span class="menu-location">Santiago, RS</span>{% endblock %}
   </div>
 </header>
 {% endblock %}
 {% block content %}
+{% set featured = namespace(id=none) %}
+{% for category in categories.values() %}
+  {% for product in category.products if product.name == "Surpresa do Cheff" %}
+    {% if featured.id is none %}{% set featured.id = product.id %}{% endif %}
+  {% endfor %}
+{% endfor %}
 <main>
   <div class="cover">
     <img class="cover-image" src="{{ url_for('asset', filename='combinado-chef.webp') }}" alt="" fetchpriority="high" width="1200" height="800">
-    <div class="cover-shade"></div>
     <div class="cover-inner menu-wrap">
-      <h1>Cardápio <em>japonês</em></h1>
+      <h1>{% block cover_title %}Cardápio <em>japonês</em>{% endblock %}</h1>
+      {% block cover_details scoped %}
       <p>Por chef Igor Mulazzani Dias</p>
+      {% if featured.id is not none %}
+      <a class="cover-link" href="#prato-{{ featured.id }}" data-featured>Surpresa do Cheff <span aria-hidden="true">↗</span></a>
+      {% endif %}
+      {% endblock %}
     </div>
   </div>
+  {% block table_controls %}{% endblock %}
   <div id="catalogo" class="menu-wrap catalog-area" tabindex="-1">
     {% if categories %}
     <div class="catalog-tools">
+      <label class="menu-search" hidden>
+        <span class="search-mark" aria-hidden="true"></span>
+        <span class="sr-only">Buscar no cardápio</span>
+        <input type="search" id="busca" placeholder="Buscar no cardápio" autocomplete="off">
+      </label>
       <nav class="category-links" aria-label="Filtrar por categoria">
         <a href="#catalogo" data-category="" aria-current="true">Todos</a>
         {% for id, category in categories.items() %}
         <a href="#categoria-{{ id }}" data-category="{{ id }}">{{ category.name }}</a>
         {% endfor %}
       </nav>
-      <label class="menu-search" hidden>
-        <span class="search-mark" aria-hidden="true"></span>
-        <span class="sr-only">Buscar no cardápio</span>
-        <input type="search" id="busca" placeholder="Buscar no cardápio" autocomplete="off">
-      </label>
     </div>
     <span id="search-status" class="sr-only" role="status"></span>
     {% endif %}
     {% for id, category in categories.items() %}
     <section class="dish-section" id="categoria-{{ id }}" data-section="{{ id }}" aria-labelledby="titulo-{{ id }}">
-      <div class="section-title"><h2 id="titulo-{{ id }}">{{ category.name }}</h2></div>
+      <h2 class="section-title" id="titulo-{{ id }}">{{ category.name }}</h2>
       <div class="dish-grid">
         {% for product in category.products %}
-        <article class="dish">
+        <article class="dish" id="prato-{{ product.id }}" {% if featured.id == product.id %}tabindex="-1"{% endif %}>
           {% if product.has_photo %}
-          <img class="dish-photo" src="{{ url_for('menu_photo', product_id=product.id) }}" alt="" loading="lazy" width="440" height="340">
+          <img class="dish-photo" src="{{ url_for('menu_photo', product_id=product.id) }}" alt="Foto de {{ product.name }}" loading="lazy" decoding="async" width="440" height="300">
           {% endif %}
           <div class="dish-info">
             <h3>{{ product.name }}</h3>
             {% if product.description %}<p>{{ product.description }}</p>{% endif %}
+            {% block dish_commerce scoped %}
             <div class="dish-price">{% if product.price_from %}<span>A partir de</span> {% endif %}<strong>{{ product.price_cents | brl }}</strong></div>
             {% if product.options %}
-            <details>
+            <details class="dish-options">
               <summary>Opções e preços</summary>
               {{ option_list(product.options) }}
             </details>
             {% endif %}
+            {% endblock %}
           </div>
         </article>
         {% endfor %}
@@ -80,5 +93,8 @@
     {% endif %}
   </div>
 </main>
-<footer class="menu-footer"><div class="menu-wrap"><span>Temakeria do Igor</span> <small>Santiago, RS</small></div></footer>
+<footer class="menu-footer">
+  <div class="menu-wrap"><span>Temakeria do Igor</span> <small>Santiago, RS</small></div>
+</footer>
+{% block after_catalog %}{% endblock %}
 {% endblock %}

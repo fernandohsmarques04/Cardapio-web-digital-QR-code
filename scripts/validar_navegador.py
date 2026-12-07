@@ -3,7 +3,6 @@ import argparse
 from contextlib import closing, contextmanager
 from io import BytesIO
 from pathlib import Path
-import secrets
 import socket
 import subprocess
 import sys
@@ -14,20 +13,17 @@ from urllib.request import urlopen
 
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
-from werkzeug.security import generate_password_hash
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from temakeria.db import connect, initialize
+from temakeria.local_access import ensure_local_administrator, panel_access_url
 
 
-def preparar_banco(path, senha):
+def preparar_banco(path):
     initialize(path)
+    ensure_local_administrator(path)
     with closing(connect(path)) as db, db:
-        db.execute(
-            "INSERT INTO administrator (id, password_hash, session_key) VALUES (1, ?, ?)",
-            (generate_password_hash(senha), secrets.token_hex(32)),
-        )
         db.execute(
             """UPDATE products SET available = 1, price_cents = 4590
                WHERE name IN ('Poke de salmão', 'Poke de camarão', 'Combinado Tradicional')"""
@@ -44,7 +40,7 @@ def servir(path):
     processo = subprocess.Popen(
         [sys.executable, "-m", "temakeria", "--database", str(path), "serve",
          "--public-host", "127.0.0.1", "--public-port", str(portas[0]),
-         "--admin-port", str(portas[1]), "--menu-url", "https://example.org/cardapio"],
+         "--admin-port", str(portas[1]), "--local-access", "--menu-url", "https://example.org/cardapio"],
         cwd=ROOT,
     )
     try:
@@ -83,10 +79,11 @@ def capturar(page, destino):
         imagem.save(destino, "WEBP", quality=88, method=6)
 
 
-def entrar(page, url, senha):
+def entrar(page, url, database):
     page.goto(url + "/admin")
-    page.locator('[name="password"]').fill(senha)
-    page.get_by_role("button", name="Entrar").click()
+    expect(page.get_by_text("Abrir-Painel.cmd", exact=True)).to_be_visible()
+    expect(page.locator('input[type="password"]')).to_have_count(0)
+    page.goto(panel_access_url(database, int(url.rsplit(":", 1)[1])))
     expect(page).to_have_url(url + "/admin")
 
 
@@ -163,12 +160,11 @@ def testar_painel(page, painel, publico, formato):
     cardapio.close()
     page.get_by_role("button", name="Sair").click()
     page.goto(painel + "/admin")
-    expect(page.get_by_label("Senha")).to_be_visible()
+    expect(page.get_by_text("Abrir-Painel.cmd", exact=True)).to_be_visible()
 
 
 def executar(args):
     with TemporaryDirectory(prefix="temakeria-browser-") as temp, sync_playwright() as p:
-        senha = secrets.token_urlsafe(28)
         args.saida.mkdir(parents=True, exist_ok=True)
         browser = p.chromium.launch(executable_path=args.chromium)
         try:
@@ -176,7 +172,7 @@ def executar(args):
             erros = []
             for formato, largura, altura in [("desktop", 1440, 960), ("mobile", 390, 844)]:
                 path = Path(temp) / f"{formato}.sqlite3"
-                preparar_banco(path, senha)
+                preparar_banco(path)
                 with servir(path) as (publico, painel):
                     with browser.new_context(viewport={"width": largura, "height": altura},
                                              locale="pt-BR", has_touch=formato == "mobile",
@@ -187,7 +183,7 @@ def executar(args):
                         conferir_largura(page)
                         capturar(page, args.saida / f"cardapio-{formato}.webp")
                         testar_cardapio(page)
-                        entrar(page, painel, senha)
+                        entrar(page, painel, path)
                         conferir_largura(page)
                         capturar(page, args.saida / f"painel-{formato}.webp")
                         testar_painel(page, painel, publico, formato)

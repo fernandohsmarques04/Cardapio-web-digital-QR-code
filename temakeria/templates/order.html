@@ -1,63 +1,143 @@
-{% extends "base.html" %}
-{% block title %}Mesa {{ table.number }} | Temakeria{% endblock %}
+{% extends "menu.html" %}
+{% set categories = {} %}
+{% for group in products | groupby('category_id') %}
+  {% set _ = categories.update({group.grouper: {'name': group.list[0].category, 'products': group.list}}) %}
+{% endfor %}
+{% set table_label = "Mesa %02d" | format(table.number) %}
+{% block title %}{{ table_label }} | Temakeria do Igor{% endblock %}
+{% block body_class %}public-menu public-order{% endblock %}
 {% block extra_head %}
+{{ super() }}
 <link rel="stylesheet" href="{{ url_for('static', filename='orders.css') }}">
 <script defer src="{{ url_for('static', filename='orders.js') }}"></script>
 {% endblock %}
-{% block content %}
-<main class="shell order-page">
-  <h1>Mesa {{ table.number }}</h1>
-  <p><a href="{{ url_for('menu') }}">Ver cardápio completo</a></p>
-  <noscript>Ative o JavaScript no navegador para montar e enviar o pedido.</noscript>
-  {% if products %}
-  <p><a href="#pedido">Revisar pedido</a></p>
-  <div class="order-products">
-    {% for product in products %}
-    <form class="order-product" data-product="{{ product.id }}" data-price="{{ 0 if product.variants else product.price_cents }}">
-      <small>{{ product.category }}</small>
-      <h2>{{ product.name }}</h2>
-      {% if not product.variants %}<strong>{{ product.price_cents | brl }}</strong>{% endif %}
-      {% if product.variants %}
-      <label>Escolha o tamanho
-        <select name="choice" required>
-          <option value="">Selecione</option>
-          {% for option in product.choices %}
-          <option value="{{ option.index }}" data-cents="{{ option.cents }}">{{ option.nome }} · {{ option.cents | brl }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      {% else %}
-      {% for group in product.choices | groupby("grupo", case_sensitive=true) %}
-      {% set minimum, maximum = product.rules[group.grouper] %}
-      {% if maximum %}
-      <fieldset data-minimum="{{ minimum }}" data-maximum="{{ maximum }}">
-        <legend>{{ group.grouper }}</legend>
-        <small>{% if minimum == maximum %}Escolha {{ minimum }}{% else %}Escolha de {{ minimum }} a {{ maximum }}{% endif %}.</small>
-        {% for option in group.list %}
-        <label><input name="choice" type="checkbox" value="{{ option.index }}" data-cents="{{ option.cents }}">{{ option.nome }}{% if option.cents %} · + {{ option.cents | brl }}{% endif %}</label>
-        {% endfor %}
-      </fieldset>
-      {% endif %}
-      {% endfor %}
-      {% endif %}
-      <label>Quantidade <input name="quantity" type="number" min="1" max="30" value="1" required></label>
-      <button class="button" type="submit">Adicionar ao pedido</button>
-      <p class="choice-error" role="status" hidden></p>
-    </form>
-    {% endfor %}
+{% block menu_context %}<span class="table-tag">{{ table_label }}</span>{% endblock %}
+{% block cover_title %}Seu pedido <em>à mesa</em>{% endblock %}
+{% block cover_details %}
+<a class="cover-link" href="{{ url_for('menu') }}">Consultar cardápio completo <span aria-hidden="true">↗</span></a>
+{% endblock %}
+{% block table_controls %}
+<div class="menu-wrap table-wrap">
+  <div class="table-service" id="table-service"
+       data-activate="{{ url_for('customer_orders.activate', token=token) }}"
+       data-account="{{ url_for('customer_orders.account', token=token) }}"
+       data-session="{{ session_id if session_id else '' }}">
+    <div>
+      <p class="table-heading" id="table-heading">{{ table_label }}</p>
+      <p id="table-message" role="status">{{ "Atendimento vinculado a este celular." if session_id else "Peça o código à equipe para enviar pedidos e consultar a conta." }}</p>
+    </div>
+    <div class="table-actions">
+      <button class="order-secondary" type="button" id="open-activation" hidden>Vincular atendimento</button>
+      <button class="order-secondary" type="button" id="open-account" hidden>Conta e pedidos</button>
+    </div>
   </div>
-  <section id="pedido">
-    <h2>Seu pedido</h2>
-    <ul id="order-items"></ul>
-    <p id="order-total">Total · R$ 0,00</p>
-    <form id="submit-order" data-url="{{ url_for('customer_orders.create_order', token=token) }}" data-csrf="{{ csrf }}" data-key="{{ request_key }}">
-      <label>Observação <textarea name="notes" maxlength="200" rows="2"></textarea></label>
-      <button class="button" type="submit" disabled>Enviar pedido</button>
-    </form>
-    <p id="order-message" role="status"></p>
-  </section>
-  {% else %}
-  <p>Nenhum produto está disponível para pedidos no momento.</p>
+  <noscript><p class="table-message-noscript">Ative o JavaScript no navegador para montar e enviar o pedido.</p></noscript>
+</div>
+{% endblock %}
+{% block dish_commerce %}
+{% set unit = product.choices | map(attribute='cents') | min if product.variants else product.price_cents %}
+<div class="dish-purchase">
+  <div class="dish-price">{% if product.variants and product.choices | length > 1 %}<span>A partir de</span> {% endif %}<strong>{{ unit | brl }}</strong></div>
+  <button class="order-primary choose-dish" type="button" data-choose="{{ product.id }}" hidden>Escolher<span class="sr-only"> {{ product.name }}</span></button>
+</div>
+<template class="product-template" data-product="{{ product.id }}" data-base="{{ 0 if product.variants else product.price_cents }}">
+  {% if product.variants %}
+  <label class="order-field">Escolha uma variação
+    <select name="choice" required>
+      <option value="">Selecione uma opção</option>
+      {% for option in product.choices %}
+      <option value="{{ option.index }}" data-cents="{{ option.cents }}" data-label="{{ option.nome }}">{{ option.nome }} · {{ option.cents | brl }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% elif product.choices %}
+  {% for group in product.choices | groupby('grupo', case_sensitive=true) %}
+  {% set low, high = product.rules[group.grouper] %}
+  <fieldset class="option-group" data-min="{{ low }}" data-max="{{ high }}">
+    <legend>{{ group.grouper }} · escolha de {{ low }} a {{ high }}</legend>
+    {% for option in group.list %}
+    <label class="option-toggle">
+      <input name="choice" type="checkbox" value="{{ option.index }}" data-cents="{{ option.cents }}" data-label="{{ option.nome }}">
+      <span>{{ option.nome }}</span>
+      {% if option.cents %}<span class="option-price">+ {{ option.cents | brl }}</span>{% endif %}
+    </label>
+    {% endfor %}
+  </fieldset>
+  {% endfor %}
   {% endif %}
-</main>
+</template>
+{% endblock %}
+{% block after_catalog %}
+<p id="cart-feedback" class="cart-feedback" role="status"></p>
+<div class="cart-dock" hidden>
+  <button class="order-primary cart-launch" type="button" id="open-cart" aria-haspopup="dialog">
+    <span>Ver carrinho <b id="cart-count">0</b></span>
+    <strong id="cart-subtotal">R$ 0,00</strong>
+  </button>
+</div>
+<dialog class="order-dialog" id="dish-dialog" aria-labelledby="dish-dialog-title">
+  <div class="dialog-heading">
+    <h2 id="dish-dialog-title"></h2>
+    <button class="dialog-close" type="button" data-close aria-label="Fechar prato">×</button>
+  </div>
+  <form id="customize-dish">
+    <div id="dish-choices"></div>
+    <label class="order-field">Observação para este prato
+      <textarea name="notes" maxlength="200" rows="2" placeholder="Ex.: sem cebolinha"></textarea>
+    </label>
+    <div class="dish-dialog-bottom">
+      <label class="order-field">Quantidade <input name="quantity" type="number" min="1" max="30" value="1" required></label>
+      <button class="order-primary" type="submit">Adicionar ao carrinho <strong id="dish-subtotal"></strong></button>
+    </div>
+  </form>
+</dialog>
+<dialog class="order-dialog" id="cart-dialog" aria-labelledby="cart-dialog-title">
+  <div class="dialog-heading">
+    <h2 id="cart-dialog-title">Seu carrinho</h2>
+    <button class="dialog-close" type="button" data-close aria-label="Fechar carrinho">×</button>
+  </div>
+  <p id="empty-cart">Seu carrinho está vazio.</p>
+  <ul id="order-items" class="cart-items"></ul>
+  <dl id="order-summary" class="order-totals" hidden>
+    <div><dt>Subtotal</dt><dd id="order-subtotal">R$ 0,00</dd></div>
+    <div><dt>Total</dt><dd id="order-total">R$ 0,00</dd></div>
+  </dl>
+  <form id="submit-order" data-url="{{ url_for('customer_orders.create_order', token=token) }}" data-csrf="{{ csrf }}" data-key="{{ request_key }}" hidden>
+    <button class="order-primary" type="submit" disabled>Enviar pedido</button>
+  </form>
+  <button class="order-secondary" type="button" id="cart-activation" hidden>Vincular atendimento para enviar</button>
+  <button class="order-secondary" type="button" id="review-order" hidden>Revisar itens do carrinho</button>
+  <p id="order-message" class="order-message" role="status"></p>
+  <div id="cart-confirmation" class="confirmation-actions" hidden>
+    <button class="order-secondary" type="button" id="confirmed-account">Ver conta e pedidos</button>
+    <button class="order-primary" type="button" data-close>Continuar pedindo</button>
+  </div>
+</dialog>
+<dialog class="order-dialog" id="activation-dialog" aria-labelledby="activation-title">
+  <div class="dialog-heading">
+    <h2 id="activation-title">Vincular atendimento</h2>
+    <button class="dialog-close" type="button" data-close aria-label="Fechar vínculo">×</button>
+  </div>
+  <p>Informe o código de 6 dígitos fornecido pela equipe para a {{ table_label }}.</p>
+  <form id="activate-table">
+    <label class="order-field">Código do atendimento
+      <input name="code" type="text" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" required>
+    </label>
+    <button class="order-primary" type="submit">Vincular mesa</button>
+  </form>
+  <p id="activation-message" class="order-message" role="status"></p>
+</dialog>
+<dialog class="order-dialog" id="account-dialog" aria-labelledby="account-title">
+  <div class="dialog-heading">
+    <h2 id="account-title">Conta e pedidos</h2>
+    <button class="dialog-close" type="button" data-close aria-label="Fechar conta">×</button>
+  </div>
+  <div id="account-summary" class="account-summary" hidden>
+    <span>Total acumulado da {{ table_label }}</span>
+    <strong id="account-total">R$ 0,00</strong>
+  </div>
+  <p id="account-message" class="order-message" role="status"></p>
+  <ol id="account-orders" class="account-orders"></ol>
+  <button class="order-secondary" type="button" id="refresh-account">Atualizar conta</button>
+</dialog>
 {% endblock %}

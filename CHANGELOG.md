@@ -1,6 +1,13 @@
 # Histórico de alterações
 
-## Em revisão no PR nº 1
+## 2026-12-07 · candidato de integração
+
+- O Windows valida as dependências e usa um acesso local de uso único enquanto não houver equipe.
+- A migração de salão v1 preserva o catálogo, as mesas e o histórico. Inclui caixa, auditoria, perfis, fila com histórico e backup diário verificado.
+- O QR exige o código de um atendimento aberto para consultar a conta ou pedir. O carrinho persiste e aceita observações, variações e adicionais com limites por grupo.
+- O gerente configura a equipe, revisa opções, acompanha vendas liquidadas e trata a fila de impressão. A demonstração sempre simula o envio.
+
+## Histórico anterior do PR nº 1
 - Cópia de produtos, descrições, preços e fotos do Delivery In Box para revisão no painel, com backup antes da importação.
 - Validação dos preços e fotos do catálogo de origem e proteção contra
   duplicação após edição local com o identificador do Delivery.

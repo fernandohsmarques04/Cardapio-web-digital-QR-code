@@ -22,6 +22,7 @@ from . import ROOT, create_app
 from .configurar_pedidos import configure, detect_windows_devices, prepare_demo
 from .db import backup_database, connect, initialize
 from .local_access import ensure_local_administrator, panel_access_url
+from .maintenance import backup_loop, before_upgrade, setup_logging
 from .printing import print_loop, recover_interrupted_prints
 from .recuperar_catalogo import check_destination, recover_catalog, select_source
 
@@ -86,6 +87,13 @@ def admin_credentials(database):
 
 
 def main():
+    try:
+        default_admin_port = int(os.environ.get("TEMAKERIA_ADMIN_PORT", "8081"))
+        default_public_port = int(os.environ.get("TEMAKERIA_PUBLIC_PORT", "8080"))
+        if not 1 <= default_admin_port <= 65535 or not 1 <= default_public_port <= 65535:
+            raise ValueError
+    except ValueError:
+        sys.exit("Confira TEMAKERIA_PUBLIC_PORT e TEMAKERIA_ADMIN_PORT (1 a 65535).")
     parser = argparse.ArgumentParser(description="Cardápio local da Temakeria")
     parser.add_argument("--database", type=Path, default=ROOT / "data" / "temakeria.sqlite3")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -99,8 +107,8 @@ def main():
     open_panel.add_argument("--demo-orders", action="store_true", help="Abre o painel de demonstração")
     serve = commands.add_parser("serve", help="Inicia o cardápio e o painel")
     serve.add_argument("--public-host", default="0.0.0.0")
-    serve.add_argument("--public-port", type=int, default=8080)
-    serve.add_argument("--admin-port", type=int, default=8081)
+    serve.add_argument("--public-port", type=int, default=default_public_port)
+    serve.add_argument("--admin-port", type=int, default=default_admin_port)
     serve.add_argument("--menu-url", type=menu_address, default=os.environ.get("TEMAKERIA_MENU_URL"))
     serve.add_argument("--setup-admin", action="store_true", help="Pede uma senha na primeira execução")
     serve.add_argument("--local-access", action="store_true", help="Usa o acesso do iniciador em loopback")
@@ -142,17 +150,22 @@ def main():
         if not database.is_file():
             parser.error("inicie a Temakeria antes de abrir o painel")
         try:
-            url = panel_access_url(database, 8081)
+            url = panel_access_url(database, default_admin_port)
         except (OSError, sqlite3.Error):
             parser.error("inicie a Temakeria com o iniciador desta versão antes de abrir o painel")
         if not webbrowser.open(url):
             parser.error("não foi possível abrir o navegador padrão")
         return
 
+    if args.command == "serve" and (not 1 <= args.public_port <= 65535 or
+            not 1 <= args.admin_port <= 65535 or args.admin_port == args.public_port):
+        parser.error("Escolha duas portas diferentes entre 1 e 65535.")
     demo = args.command == "serve" and args.demo_orders
     if demo:
         args.database = args.database.with_name("teste-pedidos.sqlite3")
     try:
+        if not demo:
+            before_upgrade(args.database)
         initialize(args.database)
         if demo:
             prepare_demo(args.database)
@@ -187,9 +200,11 @@ def main():
         create_app(args.database, order_key=order_key), host=args.public_host, port=args.public_port,
         max_request_body_size=64 * 1024,
     )
+    panel = create_app(args.database, admin_key=credentials["session_key"], menu_url=args.menu_url,
+                       local_access=args.local_access)
+    panel.config.update(SIMULATED_PRINT=demo)
     admin = create_server(
-        create_app(args.database, admin_key=credentials["session_key"], menu_url=args.menu_url,
-                   local_access=args.local_access),
+        panel,
         host="127.0.0.1", port=args.admin_port, max_request_body_size=9 * 1024 * 1024,
     )
     browser_host = "127.0.0.1" if args.public_host == "0.0.0.0" else args.public_host
@@ -201,9 +216,12 @@ def main():
         print("Demonstração: banco de teste separado, Mesa 1 e Temaki de demonstração.")
     print(f"Cardápio: {menu_url}")
     print(f"Painel:   {panel_url}", flush=True)
+    setup_logging(args.database)
     recover_interrupted_prints(args.database)
     printing_stopped = Event()
-    Thread(target=print_loop, args=(args.database, printing_stopped), daemon=True).start()
+    Thread(target=print_loop, args=(args.database, printing_stopped, demo), daemon=True).start()
+    if not demo:
+        Thread(target=backup_loop, args=(args.database, printing_stopped), daemon=True).start()
     Thread(target=admin.run, daemon=True).start()
     try:
         if args.open_panel:

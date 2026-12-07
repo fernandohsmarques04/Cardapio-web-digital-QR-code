@@ -6,7 +6,11 @@ pushd "%~dp0" || goto falha_pasta
 if not exist "requirements.txt" goto pasta_incompleta
 if not exist "temakeria\__main__.py" goto pasta_incompleta
 if /i "%~1"=="--automatico" goto automatico
-if exist ".venv\Scripts\python.exe" goto dependencias
+if not exist ".venv\Scripts\python.exe" goto preparar
+".venv\Scripts\python.exe" -c "import sys; sys.exit(sys.version_info < (3, 11) or sys.prefix == sys.base_prefix)" >nul 2>&1
+if not errorlevel 1 goto dependencias
+
+:preparar
 py -3 -c "import sys; sys.exit(sys.version_info < (3, 11))"
 if errorlevel 1 goto falta_python
 echo Preparando o ambiente da Temakeria...
@@ -14,13 +18,23 @@ py -3 -m venv .venv
 if errorlevel 1 goto falha
 
 :dependencias
-".venv\Scripts\python.exe" -c "from importlib.metadata import version; from pathlib import Path; import sys; pins = (line.split('==') for line in Path('requirements.txt').read_text().splitlines() if line.strip()); sys.exit(any(version(package) != pin for package, pin in pins))" >nul 2>&1
+call :conferir >nul 2>&1
 if not errorlevel 1 goto iniciar
 echo Instalando as dependencias da Temakeria...
-".venv\Scripts\python.exe" -m pip install -r requirements.txt
+".venv\Scripts\python.exe" -m pip --version >nul 2>&1
+if errorlevel 1 ".venv\Scripts\python.exe" -m ensurepip --upgrade
+if errorlevel 1 goto falha
+".venv\Scripts\python.exe" -m pip --disable-pip-version-check install --no-input -r requirements.txt
+if errorlevel 1 goto falha
+call :conferir
 if errorlevel 1 goto falha
 
 :iniciar
+if /i "%~1"=="--instalar" (
+    echo Dependencias verificadas. Para trazer o catalogo abra Recuperar-Catalogo.cmd antes do primeiro inicio.
+    popd
+    exit /b 0
+)
 if /i "%~1"=="--configurar-pedidos" goto configurar_pedidos
 if /i "%~1"=="--teste-pedidos" goto testar_pedidos
 if /i "%~1"=="--recuperar-catalogo" goto recuperar_catalogo
@@ -54,11 +68,28 @@ if not exist "data" mkdir "data"
 if not exist "data\" goto falha_log
 >> "data\inicio-automatico.log" echo [%date% %time%] Iniciando Temakeria.
 if errorlevel 1 goto falha_log
-".venv\Scripts\python.exe" -u -m temakeria serve --local-access >> "data\inicio-automatico.log" 2>&1
+call :servir_automatico >> "data\inicio-automatico.log" 2>&1
 set "TEMAKERIA_EXIT=%errorlevel%"
 >> "data\inicio-automatico.log" echo [%date% %time%] Processo encerrado com codigo %TEMAKERIA_EXIT%.
 popd
 exit /b %TEMAKERIA_EXIT%
+
+:conferir
+".venv\Scripts\python.exe" temakeria\verificar_dependencias.py
+exit /b %errorlevel%
+
+:servir_automatico
+call :conferir
+if errorlevel 1 (
+    echo Dependencias ausentes ou desatualizadas. Abra Iniciar-Temakeria.cmd manualmente com internet.
+    exit /b 1
+)
+if not exist "data\temakeria.sqlite3" (
+    echo Catalogo ausente. Use Recuperar-Catalogo.cmd ou abra Iniciar-Temakeria.cmd para preparar o painel.
+    exit /b 1
+)
+".venv\Scripts\python.exe" -u -m temakeria serve --local-access
+exit /b %errorlevel%
 
 :falha_log
 echo Nao foi possivel gravar data\inicio-automatico.log. Confira as permissoes da pasta.

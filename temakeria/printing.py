@@ -1,5 +1,6 @@
 """Fila de comandas e entrega à fila de impressão do Windows."""
 
+from datetime import datetime, timezone
 import json
 import logging
 import os
@@ -30,16 +31,25 @@ def configured_printer():
         return None
 
 
+def local_time(timestamp):
+    try:
+        return datetime.fromisoformat(timestamp).replace(tzinfo=timezone.utc).astimezone().strftime("%d/%m/%Y %H:%M")
+    except ValueError:
+        return timestamp
+
+
 def receipt_lines(order):
     lines = [
         "TEMAKERIA DO IGOR",
         f"COMANDA {order['id']}  MESA {order['number']}",
-        f"{order['created_at']} UTC",
+        local_time(order["created_at"]),
         "",
     ]
     for item in json.loads(order["items_json"]):
         lines.append(f"{item['quantity']}x {item['name']}")
         lines.extend(f"  {option}" for option in item["options"])
+        if item.get("notes"):
+            lines.append(f"  Obs.: {item['notes']}")
         lines.append(f"  {format_brl(item['quantity'] * item['price_cents'])}")
     if order["notes"]:
         lines.append(f"Observação: {order['notes']}")
@@ -66,9 +76,10 @@ def process_pending(database, printer, dispatch=print_receipt):
         with db:
             db.execute("BEGIN IMMEDIATE")
             order = db.execute(
-                """SELECT o.*, t.number FROM table_orders o
+                """SELECT o.*, coalesce(s.table_number,t.number) AS number FROM table_orders o
+                   LEFT JOIN service_sessions s ON s.id=o.session_id
                    JOIN dining_tables t ON t.id = o.table_id
-                   WHERE print_state = 'pending' ORDER BY o.id LIMIT 1"""
+                   WHERE print_state = 'pending' AND o.status <> 'Cancelado' ORDER BY o.id LIMIT 1"""
             ).fetchone()
             if order is None:
                 return False
@@ -90,11 +101,17 @@ def recover_interrupted_prints(database):
         db.execute("UPDATE table_orders SET print_state = 'review' WHERE print_state = 'sending'")
 
 
-def print_loop(database, stopped: Event):
+def simulate_receipt(printer, order):
+    # Exercita a mesma formatação, sem chamar PowerShell ou o spooler.
+    receipt_lines(order)
+    LOGGER.info("Comanda simulada %s", order["id"])
+
+
+def print_loop(database, stopped: Event, simulated=False):
     while not stopped.is_set():
-        printer = configured_printer()
+        printer = "Simulação" if simulated else configured_printer()
         try:
-            if printer and process_pending(database, printer):
+            if printer and process_pending(database, printer, simulate_receipt if simulated else print_receipt):
                 continue
         except sqlite3.Error:
             LOGGER.exception("Não foi possível processar a fila de comandas.")
