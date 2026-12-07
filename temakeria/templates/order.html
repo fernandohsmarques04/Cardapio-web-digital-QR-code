@@ -24,10 +24,9 @@
        data-session="{{ session_id if session_id else '' }}">
     <div>
       <p class="table-heading" id="table-heading">{{ table_label }}</p>
-      <p id="table-message" role="status">{{ "Atendimento vinculado a este celular." if session_id else "Peça o código à equipe para enviar pedidos e consultar a conta." }}</p>
+      <p id="table-message" role="status">{{ "Atendimento vinculado a este celular." if session_id else "Verificando atendimento…" }}</p>
     </div>
     <div class="table-actions">
-      <button class="order-secondary" type="button" id="open-activation" hidden>Vincular atendimento</button>
       <button class="order-secondary" type="button" id="open-account" hidden>Conta e pedidos</button>
     </div>
   </div>
@@ -105,27 +104,13 @@
   <form id="submit-order" data-url="{{ url_for('customer_orders.create_order', token=token) }}" data-csrf="{{ csrf }}" data-key="{{ request_key }}" hidden>
     <button class="order-primary" type="submit" disabled>Enviar pedido</button>
   </form>
-  <button class="order-secondary" type="button" id="cart-activation" hidden>Vincular atendimento para enviar</button>
+  <p id="cart-activation" role="status" hidden>Verificando atendimento…</p>
   <button class="order-secondary" type="button" id="review-order" hidden>Revisar itens do carrinho</button>
   <p id="order-message" class="order-message" role="status"></p>
   <div id="cart-confirmation" class="confirmation-actions" hidden>
     <button class="order-secondary" type="button" id="confirmed-account">Ver conta e pedidos</button>
     <button class="order-primary" type="button" data-close>Continuar pedindo</button>
   </div>
-</dialog>
-<dialog class="order-dialog" id="activation-dialog" aria-labelledby="activation-title">
-  <div class="dialog-heading">
-    <h2 id="activation-title">Vincular atendimento</h2>
-    <button class="dialog-close" type="button" data-close aria-label="Fechar vínculo">×</button>
-  </div>
-  <p>Informe o código de 6 dígitos fornecido pela equipe para a {{ table_label }}.</p>
-  <form id="activate-table">
-    <label class="order-field">Código do atendimento
-      <input name="code" type="text" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" required>
-    </label>
-    <button class="order-primary" type="submit">Vincular mesa</button>
-  </form>
-  <p id="activation-message" class="order-message" role="status"></p>
 </dialog>
 <dialog class="order-dialog" id="account-dialog" aria-labelledby="account-title">
   <div class="dialog-heading">

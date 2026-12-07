@@ -84,7 +84,8 @@ def entrar(page, url, database):
     expect(page.get_by_text("Abrir-Painel.cmd", exact=True)).to_be_visible()
     expect(page.locator('input[type="password"]')).to_have_count(0)
     page.goto(panel_access_url(database, int(url.rsplit(":", 1)[1])))
-    expect(page).to_have_url(url + "/admin")
+    expect(page).to_have_url(url + "/admin/pedidos")
+    page.goto(url + "/admin")
 
 
 def testar_cardapio(page):

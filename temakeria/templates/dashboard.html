@@ -3,6 +3,7 @@
 {% block panel %}
 <h1>Painel do cardápio</h1>
 <nav class="panel-nav" aria-label="Seções do painel">
+  <a href="{{ url_for('admin.dining_tables') }}">Cardápio do cliente com carrinho</a>
   <a href="#produtos">Produtos</a><a href="#categorias">Categorias</a><a href="#qr">QR Code</a><a href="{{ url_for('admin.orders_dashboard') }}">Pedidos de mesa</a>
 </nav>
 <div class="dashboard">

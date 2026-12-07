@@ -28,6 +28,7 @@
   </nav>
   {% endif %}
 <main id="conteudo" class="admin-main">
+  {% if config.SIMULATED_PRINT %}<p class="notice">Demonstração · pedidos de teste e impressão simulada.</p>{% endif %}
   {% for kind, message in get_flashed_messages(with_categories=true) %}<p class="notice{% if kind == 'error' %} error{% endif %}" role="status">{{ message }}</p>{% endfor %}
   {% block panel %}{% endblock %}
 </main>

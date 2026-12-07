@@ -16,6 +16,7 @@ from winpty import PtyProcess
 
 
 def verificar(pasta, *, demo=False):
+    public, panel = (8180, 8181) if demo else (8080, 8081)
     if demo:
         launcher = "Testar-Pedidos.cmd"
         database = pasta / "data" / "teste-pedidos.sqlite3"
@@ -45,8 +46,8 @@ def verificar(pasta, *, demo=False):
     Thread(target=drenar_console, daemon=True).start()
     try:
         for rota, esperado in (
-            ("http://127.0.0.1:8080/cardapio", "Surpresa do Cheff"),
-            ("http://127.0.0.1:8081/admin", "Abrir-Painel.cmd"),
+            (f"http://127.0.0.1:{public}/cardapio", "Surpresa do Cheff"),
+            (f"http://127.0.0.1:{panel}/admin", "Abrir-Painel.cmd"),
         ):
             prazo = monotonic() + 150
             while True:
@@ -59,11 +60,11 @@ def verificar(pasta, *, demo=False):
                         raise
                     sleep(.2)
         assert database.is_file()
-        verificar_acesso_local(pasta, database)
+        verificar_acesso_local(pasta, database, panel)
         if demo:
             with closing(sqlite3.connect(database)) as db:
                 token = db.execute("SELECT token FROM dining_tables WHERE number = 1").fetchone()[0]
-            with urlopen(f"http://127.0.0.1:8080/mesa/{token}", timeout=2) as response:
+            with urlopen(f"http://127.0.0.1:{public}/mesa/{token}", timeout=2) as response:
                 assert "Temaki de demonstração" in response.read().decode("utf-8")
             assert normal_db.read_bytes() == original_data
             print("Assistente de configuração e Mesa 1 no catálogo isolado verificados.")
@@ -74,11 +75,11 @@ def verificar(pasta, *, demo=False):
             subprocess.run(["taskkill", "/PID", str(processo.pid), "/T", "/F"], check=False)
 
 
-def verificar_acesso_local(pasta, database):
+def verificar_acesso_local(pasta, database, panel):
     ticket_url = subprocess.check_output(
         [str(pasta / ".venv/Scripts/python.exe"), "-c",
          "from pathlib import Path; from sys import argv; from temakeria.local_access import panel_access_url; "
-         "print(panel_access_url(Path(argv[1]), 8081))", str(database)],
+         "print(panel_access_url(Path(argv[1]), int(argv[2])))", str(database), str(panel)],
         cwd=pasta, text=True, timeout=15,
     ).strip()
     parsed = urlsplit(ticket_url)
@@ -89,7 +90,8 @@ def verificar_acesso_local(pasta, database):
     csrf = re.search(r'name="csrf" value="([A-Za-z0-9_-]+)"', html).group(1)
     data = urlencode({"csrf": csrf, "ticket": parsed.fragment}).encode()
     with browser.open(endpoint, data=data, timeout=3) as response:
-        assert "Painel do cardápio" in response.read().decode("utf-8")
+        assert urlsplit(response.url).path == "/admin/pedidos"
+        assert "Atendimento" in response.read().decode("utf-8")
     second_browser = build_opener(HTTPCookieProcessor(CookieJar()))
     with second_browser.open(endpoint, timeout=3) as response:
         csrf = re.search(r'name="csrf" value="([A-Za-z0-9_-]+)"', response.read().decode("utf-8")).group(1)

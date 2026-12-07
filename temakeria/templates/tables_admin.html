@@ -18,6 +18,9 @@
   {% for table in tables %}
   <article class="seat {{ 'paused' if not table.active }}">
     <h3>Mesa {{ "%02d"|format(table.number) }}</h3>
+    {% if table.active and config.PUBLIC_PORT %}
+    <a class="button" target="_blank" rel="noopener noreferrer" href="http://127.0.0.1:{{ config.PUBLIC_PORT }}/mesa/{{ table.token }}">Abrir cardápio com carrinho</a>
+    {% endif %}
     {% if menu_url and table.active %}
     {% set qr_url = url_for('admin.table_qr', table_id=table.id) %}
     <img src="{{ qr_url }}" width="200" alt="QR da mesa {{ table.number }}">

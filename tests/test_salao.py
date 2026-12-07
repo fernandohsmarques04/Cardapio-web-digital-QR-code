@@ -45,12 +45,21 @@ class SalaoTests(unittest.TestCase):
         self.assertEqual(client.get(self.url).status_code, 200)
         with client.session_transaction() as session:
             headers = {"X-Order-Token":session["order_csrf"]}
-        self.assertEqual(client.post(self.url + "/ativar", json={"code":self.code}, headers=headers).status_code, 200)
+        self.assertEqual(client.post(self.url + "/ativar", json={}, headers=headers).status_code, 200)
         return client, headers
 
     def send(self, phone, key):
         return phone[0].post(self.url + "/pedidos", json=dict(key=key, session_id=1, items=[self.item]),
                              headers=phone[1]).status_code
+
+    def test_entrada_externa_bloqueada(self):
+        client = self.public.test_client()
+        client.get(self.url)
+        with client.session_transaction() as s:
+            headers = {"X-Order-Token": s["order_csrf"]}
+        response = client.post(self.url + "/ativar", json={}, headers=headers,
+                               environ_overrides={"REMOTE_ADDR": "8.8.8.8"})
+        self.assertEqual(response.status_code, 403)
 
     def test_concorrencia_dois_celulares_e_reenvio(self):
         phones = [self.phone() for _ in range(4)]

@@ -51,7 +51,7 @@ pause
 exit /b 0
 
 :testar_pedidos
-".venv\Scripts\python.exe" -m temakeria serve --demo-orders --setup-admin --local-access --open-panel
+".venv\Scripts\python.exe" -m temakeria serve --demo-orders --public-port 8180 --admin-port 8181 --setup-admin --local-access --open-panel
 if errorlevel 1 goto falha
 popd
 exit /b 0

@@ -6,10 +6,8 @@
   const checkout = byId('submit-order');
   const send = checkout.querySelector('button');
   const customize = byId('customize-dish');
-  const activation = byId('activate-table');
   const dishDialog = byId('dish-dialog');
   const cartDialog = byId('cart-dialog');
-  const activationDialog = byId('activation-dialog');
   const accountDialog = byId('account-dialog');
   const orderMessage = byId('order-message');
   const accountMessage = byId('account-message');
@@ -36,7 +34,6 @@
   let productId;
   let sending = false;
   let fetchingAccount = false;
-  let returnToCart = false;
   let feedbackTimer;
   let refreshTimer;
   let firstKey = checkout.dataset.key;
@@ -161,7 +158,6 @@
 
   function renderControls(canSend) {
     const hasItems = basket.length > 0;
-    byId('open-activation').hidden = Boolean(sessionId);
     byId('open-account').hidden = !sessionId;
     byId('cart-activation').hidden = !hasItems || Boolean(sessionId) || Boolean(pending?.expired);
     byId('review-order').hidden = !pending?.expired;
@@ -267,7 +263,7 @@
     if (isOpen === false || (sessionId && pending?.session_id !== sessionId)) markExpired();
     const text = sessionId ? 'Atendimento vinculado a este celular.' :
       isOpen === false ? 'A equipe precisa abrir o atendimento desta mesa.' :
-      'Peça o código à equipe para enviar pedidos e consultar a conta.';
+      'Reabra o QR para iniciar outro atendimento.';
     message(byId('table-message'), text);
     renderBasket();
   }
@@ -283,41 +279,33 @@
     return {response, data: json ? await response.json() : {}};
   }
 
-  function openActivation(fromCart) {
-    returnToCart = fromCart;
-    if (fromCart) cartDialog.close();
-    activation.reset();
-    message(byId('activation-message'), '');
-    activationDialog.showModal();
-  }
-
-  const activateButton = activation.querySelector('button');
-  activation.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (activateButton.disabled) return;
-    activateButton.disabled = true;
-    activateButton.textContent = 'Vinculando…';
-    const feedback = byId('activation-message');
-    message(feedback, '');
+  async function connectTable() {
+    if (sessionId || pending?.expired) return;
+    let delay = 5000;
+    let status = 'Peça à equipe para abrir a mesa. Seu carrinho fica salvo.';
     try {
-      const {response, data} = await request(service.dataset.activate, {code: activation.elements.code.value});
-      if (!response.ok || !Number.isSafeInteger(data.session_id)) {
-        const fallback = response.status === 429 ? 'Muitas tentativas. Aguarde e tente novamente.' : 'Não foi possível vincular a mesa. Confira o código e tente novamente.';
-        message(feedback, data.error || fallback, 'error');
-        return;
+      if (document.hidden) return;
+      const account = await request(service.dataset.account);
+      if (!account.response.ok) throw new Error();
+      if (account.data.open) {
+        const {response, data} = account.data.authorized ? account : await request(service.dataset.activate, {});
+        if (response.ok && Number.isSafeInteger(data.session_id)) {
+          setSession(data.session_id, true);
+          return;
+        }
+        status = data.error || 'Aguardando a abertura da mesa.';
+        delay = response.status === 429 ? 60000 : 15000;
       }
-      setSession(data.session_id, true);
-      const showCart = activationDialog.open && returnToCart;
-      activationDialog.close();
-      if (showCart) cartDialog.showModal();
-      else if (!cartDialog.open && !accountDialog.open) byId('open-account').focus();
     } catch {
-      message(feedback, 'Não foi possível confirmar o vínculo. Tente novamente.', 'error');
+      status = 'Verifique o Wi-Fi. Vamos tentar novamente em instantes.';
     } finally {
-      activateButton.disabled = false;
-      activateButton.textContent = 'Vincular mesa';
+      if (!sessionId) {
+        message(byId('table-message'), status);
+        message(byId('cart-activation'), status);
+        setTimeout(connectTable, delay);
+      }
     }
-  });
+  }
 
   function nextKey() {
     if (firstKey) {
@@ -407,7 +395,7 @@
         setSession(null, data.open);
         byId('account-summary').hidden = true;
         byId('account-orders').replaceChildren();
-        message(accountMessage, data.open ? 'Vincule este celular ao atendimento para consultar a conta.' :
+        message(accountMessage, data.open ? 'Reabra o QR para acessar o novo atendimento.' :
           'O atendimento desta mesa foi encerrado.', 'error');
         return;
       }
@@ -439,8 +427,6 @@
   byId('refresh-account').addEventListener('click', () => refreshAccount(true));
   byId('open-account').addEventListener('click', openAccount);
   byId('confirmed-account').addEventListener('click', openAccount);
-  byId('open-activation').addEventListener('click', () => openActivation(false));
-  byId('cart-activation').addEventListener('click', () => openActivation(true));
   byId('open-cart').addEventListener('click', () => cartDialog.showModal());
   for (const button of document.querySelectorAll('[data-close]')) {
     button.addEventListener('click', () => button.closest('dialog').close());
@@ -454,4 +440,5 @@
   }
   renderBasket();
   byId('open-cart').parentElement.hidden = false;
+  connectTable();
 })()

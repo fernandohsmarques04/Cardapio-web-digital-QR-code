@@ -30,7 +30,9 @@ class AcessoLocalTests(unittest.TestCase):
             with browser.session_transaction() as session:
                 csrf = session["csrf"]
             data = {"csrf": csrf, "ticket": url.fragment}
-            self.assertEqual(browser.post(url.path, data=data).status_code, 303)
+            response = browser.post(url.path, data=data)
+            self.assertEqual(response.status_code, 303)
+            self.assertEqual(response.location, "/admin/pedidos")
             self.assertEqual(browser.get("/admin").status_code, 200)
             self.assertEqual(browser.get(url.path, headers={"Host": "example.org"}).status_code, 400)
             self.assertEqual(browser.post(url.path, data=data).status_code, 400)

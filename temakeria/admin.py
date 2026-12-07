@@ -77,7 +77,7 @@ def denied(error):
 @admin.route("/entrar", methods=["GET", "POST"])
 def login():
     if g.get("role"):
-        return redirect(url_for("admin.orders_dashboard" if g.staff_id else "admin.dashboard"))
+        return redirect(url_for("admin.orders_dashboard"))
     db = get_db()
     individual = has_staff(db)
     if not individual and current_app.config["LOCAL_ADMIN_ACCESS"]:
@@ -99,7 +99,7 @@ def login():
                 ).fetchone() if employee else not individual and not has_staff(db)
                 if valid:
                     start_session(db, employee)
-                    return redirect(url_for("admin.orders_dashboard" if individual else "admin.dashboard"), code=303)
+                    return redirect(url_for("admin.orders_dashboard"), code=303)
         with db:
             audit(db, "Entrada recusada")
         return render_template("login.html", individual=individual, error="Credenciais inválidas."), 401
@@ -121,7 +121,7 @@ def local_login():
             audit(db, "Acesso local recusado")
             return render_template("local_login.html", error="O acesso venceu ou já foi usado."), 401
         start_session(db)
-    return redirect(url_for("admin.dashboard"), code=303)
+    return redirect(url_for("admin.orders_dashboard"), code=303)
 
 
 @admin.post("/sair")

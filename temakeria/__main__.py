@@ -5,6 +5,7 @@ import json
 import getpass
 import os
 import secrets
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -161,6 +162,14 @@ def main():
             not 1 <= args.admin_port <= 65535 or args.admin_port == args.public_port):
         parser.error("Escolha duas portas diferentes entre 1 e 65535.")
     demo = args.command == "serve" and args.demo_orders
+    if args.command == "serve" and sys.platform == "win32":
+        for port in (args.public_port, args.admin_port):
+            try:
+                with socket.socket() as probe:
+                    probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+                    probe.bind(("0.0.0.0", port))
+            except OSError:
+                parser.error(f"Porta {port} ocupada. Use a janela já aberta ou encerre o servidor anterior.")
     if demo:
         args.database = args.database.with_name("teste-pedidos.sqlite3")
     try:
@@ -177,7 +186,8 @@ def main():
         return
 
     address_file = ROOT / "endereco-cardapio.txt"
-    if args.menu_url is None and address_file.exists():
+    using_local_address = args.menu_url is None and address_file.exists()
+    if using_local_address:
         try:
             address = address_file.read_text(encoding="utf-8-sig").strip()
             if address:
@@ -185,6 +195,13 @@ def main():
         except (OSError, UnicodeError, argparse.ArgumentTypeError) as error:
             parser.error(f"confira {address_file.name}: {error}")
 
+    if demo and using_local_address and args.menu_url:
+        from urllib.parse import urlunsplit
+        parts = urlsplit(args.menu_url)
+        if parts.scheme == "http" and parts.hostname and ":" not in parts.hostname:
+            args.menu_url = urlunsplit(("http", f"{parts.hostname}:{args.public_port}", "/cardapio", "", ""))
+        else:
+            args.menu_url = None
     credentials = admin_credentials(args.database)
     if credentials is None and args.setup_admin:
         if args.local_access:
@@ -202,7 +219,7 @@ def main():
     )
     panel = create_app(args.database, admin_key=credentials["session_key"], menu_url=args.menu_url,
                        local_access=args.local_access)
-    panel.config.update(SIMULATED_PRINT=demo)
+    panel.config.update(SIMULATED_PRINT=demo, PUBLIC_PORT=args.public_port)
     admin = create_server(
         panel,
         host="127.0.0.1", port=args.admin_port, max_request_body_size=9 * 1024 * 1024,

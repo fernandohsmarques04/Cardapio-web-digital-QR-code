@@ -8,7 +8,7 @@
     <small>{{ service.opened_at }} UTC · {{ service.opened_by }}</small>
   </div>
   {% if not service.closed_at %}
-  <div class="pin"><small>Código para o cliente</small><strong id="access-code">{{ service.access_code }}</strong></div>
+  <p>O cliente pode entrar pelo QR desta mesa no Wi-Fi do restaurante.</p>
   {% endif %}
 </div>
 <div class="columns">

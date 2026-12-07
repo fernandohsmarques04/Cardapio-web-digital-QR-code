@@ -8,7 +8,7 @@ Uma instalação Windows atende o salão, o catálogo público e o caixa. O pain
 2. Execute `Instalar-Temakeria.cmd` com internet para preparar o ambiente. Essa etapa não cria um catálogo. Se já existir um banco, preserve a pasta anterior e confirme qual catálogo usar.
 3. Para transferir dados, gere uma cópia com `Fazer-Backup.cmd` no computador de origem. Transporte o arquivo SQLite por meio privado. **Antes de iniciar a pasta nova**, execute `Recuperar-Catalogo.cmd`, escolha o backup e confirme a contagem. A ferramenta recusa sobrescrever dados. O catálogo inicial de uma pasta vazia contém apenas exemplos.
 4. Execute `Configurar-Pedidos.cmd` para selecionar IP e térmica. Inicie com `Iniciar-Temakeria.cmd`. Mantenha a janela aberta. Após preparar as dependências, a operação local dispensa internet. O iniciador também prepara o ambiente na primeira execução.
-5. Para iniciar ao entrar no Windows, execute `Ativar-Inicio-Automatico.cmd` uma vez. Abra o painel com `Abrir-Painel.cmd`. Para desativar, retire apenas o atalho Temakeria.lnk de `shell:startup`.
+5. Para iniciar ao entrar no Windows, execute `Ativar-Inicio-Automatico.cmd` uma vez. Abra a aba Atendimento do painel normal com `Abrir-Painel.cmd`. O painel normal usa 8081 e a demonstração usa 8181. Para desativar, retire apenas o atalho Temakeria.lnk de `shell:startup`.
 
 ## Acesso e rotina do salão
 
@@ -16,10 +16,10 @@ Uma instalação Windows atende o salão, o catálogo público e o caixa. O pain
 - Antes de compartilhar o PC, cadastre o primeiro **gerente** em Equipe. Essa ação encerra o acesso automático e as sessões locais. A partir daí todos entram com login individual e senha de 12 a 128 caracteres. Cadastre outro gerente de confiança para recuperação. As sessões duram até oito horas. Use Sair ao trocar de operador.
 - Gerente controla equipe, catálogo, QR, configurações, relatórios, cancelamentos e descontos. Caixa pode receber e consultar o histórico. Atendentes operam mesas, pedidos e reimpressões. Use a aba Atendimento e selecione Ativar som para habilitar avisos.
 - Em Cardápio, edite produtos, fotos, preços e disponibilidade. Adicionais somam ao preço-base. Variações substituem o preço-base e exigem uma escolha. Confira os limites por grupo e as opções sem valor. Só autorize pedidos quando os itens incluídos no preço e os valores finais estiverem claros. Alterar opções pausa novos pedidos do produto até a revisão.
-- Em Mesas e QR, baixe ou imprima os códigos individuais ou em conjunto. Ao abrir uma mesa, entregue o código temporário ao cliente presente. Vários celulares podem usá-lo. O QR permanente sozinho não autoriza pedidos. O cardápio geral em /cardapio serve para consulta.
+- Em Mesas e QR, baixe ou imprima os códigos individuais ou em conjunto. Abra a mesa no painel. No Wi-Fi do restaurante, o QR conecta os celulares automaticamente ao atendimento aberto. Quem possui o link na rede local pode consultar a conta e pedir enquanto a mesa estiver aberta. O cardápio geral em /cardapio serve para consulta.
 - Avance os pedidos de Recebido até Entregue. O painel também aceita pedidos manuais. Em cancelamento, avise a cozinha se a comanda já saiu. Confira o papel antes de reenviar uma impressão incerta. O envio ao Windows não comprova saída física.
-- Registre apenas valores efetivamente recebidos. Combine dinheiro, Pix presencial, débito e crédito. Informe o motivo dos descontos. O fechamento exige a soma exata e pedidos entregues ou cancelados. A mesa é liberada e o código perde validade. Vendas usa a data local do fechamento e o valor líquido por conta.
-- `Testar-Pedidos.cmd` usa data/teste-pedidos.sqlite3 e impressão simulada. Pare o servidor normal antes, pois usa as mesmas portas. Para reabrir o painel de demonstração, use `Abrir-Painel.cmd --teste`. Nunca restaure a demonstração na produção.
+- Registre apenas valores efetivamente recebidos. Combine dinheiro, Pix presencial, débito e crédito. Informe o motivo dos descontos. O fechamento exige a soma exata e pedidos entregues ou cancelados. A mesa é liberada e o acesso ao atendimento expira. Vendas usa a data local do fechamento e o valor líquido por conta.
+- `Testar-Pedidos.cmd` usa data/teste-pedidos.sqlite3 e impressão simulada. A demonstração usa as portas 8180 e 8181. Em Mesas e QR, clique em Abrir cardápio com carrinho. Para ver a Mesa 01 do catálogo normal, use Abrir-Cardapio-Cliente.cmd com o sistema iniciado. Para reabrir o painel de demonstração, use `Abrir-Painel.cmd --teste`. Nunca restaure a demonstração na produção.
 
 ## Rede
 

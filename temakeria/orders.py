@@ -2,6 +2,7 @@
 
 from collections import Counter
 import hmac
+from ipaddress import ip_address
 import re
 import secrets
 from contextlib import closing
@@ -150,15 +151,17 @@ def posted_data():
 
 @customer_orders.post("/<token>/ativar")
 def activate(token):
-    code = posted_data().get("code")
+    posted_data()
+    peer = ip_address(request.remote_addr)
+    if not (peer.is_private or peer.is_loopback) or any(
+        key in request.headers for key in ("Forwarded", "X-Forwarded-For", "X-Real-IP")
+    ):
+        return jsonify(error="Conecte-se ao Wi-Fi do restaurante para entrar na mesa."), 403
     db = get_db()
     db.execute("BEGIN")
     service = current_service(db, table_for_token(db, token)["id"])
     if not service:
         return jsonify(error="Peça à equipe para abrir o atendimento desta mesa."), 409
-    if not isinstance(code, str) or not re.fullmatch(r"[0-9]{6}", code) or not hmac.compare_digest(
-            service["access_code"], code):
-        return jsonify(error="Código inválido. Confira com a equipe."), 403
     session["service_id"] = service["id"]
     return jsonify(session_id=service["id"])
 
